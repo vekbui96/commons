@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import manifest from "./manifest";
 import { allText, FLOW, FOOTER, RAILS, STORIES } from "./parts";
 
 /**
@@ -70,6 +71,19 @@ describe("agent loops case study content", () => {
       expect(scan(bad), bad).not.toEqual([]);
   });
 
+  it("speaks in the first person and never mentions plan usage or budgets", () => {
+    const page = [manifest.description, ...allText()];
+    expect(page.filter((text) => /\bVe\b/.test(text))).toEqual([]);
+    expect(page.filter((text) => /\busage\b|\bbudgets?\b/i.test(text))).toEqual([]);
+    expect(manifest.description).toMatch(/after I approve them/);
+  });
+
+  it("keeps the launcher rail to a plain statement", () => {
+    const token = RAILS.find((rail) => rail.id === "token");
+    expect(token?.note).toBe("Runs never have admin rights. Every run checks this and logs it.");
+    expect(token?.note).not.toMatch(/windows|admin account|full .*token|filtered|copy/i);
+  });
+
   it("covers the seven steps, the rails and at least two stories", () => {
     expect(FLOW.map((step) => step.name)).toEqual([
       "Propose",
@@ -81,7 +95,7 @@ describe("agent loops case study content", () => {
       "Roll back",
     ]);
     const rails = RAILS.map((rail) => rail.name).join(" | ");
-    for (const rail of [/token/i, /PreToolUse/, /approval/i, /elevated/i, /caps/i, /needs-Ve/])
+    for (const rail of [/token/i, /PreToolUse/, /approval/i, /elevated/i, /caps/i, /only I can clear/])
       expect(rails).toMatch(rail);
     expect(STORIES.length).toBeGreaterThanOrEqual(2);
     expect(STORIES.map((story) => story.outcome)).toContain("Rolled back");

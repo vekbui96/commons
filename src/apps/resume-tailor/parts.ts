@@ -20,6 +20,14 @@ export const HOW_IT_WORKS = {
   privacy: "Your resume is saved in this browser only, so it's there next time. Clear it any time.",
 };
 
+/** "Try an example": loads the fictional text in `sample.ts`. */
+export const SAMPLE = {
+  try: "Try an example",
+  clear: "Clear example",
+  note: "Showing sample data: a made-up resume and job posting. Nothing is saved while the example is on, and your own saved resume is untouched.",
+  resumeNote: "Sample data. Not saved.",
+};
+
 export const STEPS = {
   resume: {
     title: "My resume",
@@ -72,6 +80,9 @@ export const STEPS = {
     target: "Add it under",
     preview: "Suggested line",
     skillsPreview: "Added to your Skills list",
+    more: (n: number) => `Show ${n} more question${n === 1 ? "" : "s"}`,
+    fewer: "Show fewer questions",
+    moreRegion: "More questions",
   },
   checks: {
     title: "ATS format checks",
@@ -158,6 +169,7 @@ export function allText(): string[] {
         : [];
   return [
     INTRO,
+    ...nested(SAMPLE),
     ...nested(HOW_IT_WORKS),
     ...nested(STEPS),
     ...Object.values(IMPORTANCE_LABELS),

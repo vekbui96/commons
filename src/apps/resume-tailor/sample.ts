@@ -1,6 +1,8 @@
 /**
- * Fictional sample text for tests only. The person, companies and school are
- * made up; the contact details use reserved example values.
+ * The fictional example behind "Try an example" (and the tests). The person,
+ * companies and school are made up, and the contact details use reserved
+ * example values. Keep it generic: no real people, employers or schools, and
+ * nothing from a real resume. `parts.test.ts` checks it.
  */
 
 export const SAMPLE_RESUME = `Jordan Avery

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dateStyles, formatChecks } from "./checks";
-import { SAMPLE_RESUME } from "./sample.fixture";
+import { SAMPLE_RESUME } from "./sample";
 
 const status = (resume: string, title: string | null = null) =>
   Object.fromEntries(formatChecks(resume, title).map((c) => [c.id, c.status]));

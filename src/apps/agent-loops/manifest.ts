@@ -4,7 +4,7 @@ export default defineApp({
   id: "agent-loops",
   name: "Agentic Workflow: How My Agents Ship",
   description:
-    "A case study: daily agent runs that propose, build, test, deploy and roll back changes after Ve approves them.",
+    "A case study: daily agent runs that propose, build, test, deploy and roll back changes after I approve them.",
   icon: "↻",
   tint: "slate",
   kind: "internal",

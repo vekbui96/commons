@@ -3,7 +3,8 @@
  * history. This page is public: everything here is safe for anyone to read.
  * No host or network names, ports, addresses, paths, script or file names,
  * repository names, account or service names, versions, model names, budget or
- * usage numbers, and nothing about other projects on the server.
+ * usage numbers, and nothing about other projects on the server. First person
+ * throughout ("I", "my"), never the owner's name.
  * `parts.test.ts` checks every string for those.
  */
 
@@ -82,13 +83,13 @@ export const FLOW: Step[] = [
 ];
 
 export const RAILS_INTRO =
-  "The rails are layered so that no single one has to be perfect. The guard limits what the model tries to do, and the reduced token limits what it can do if the guard misses something.";
+  "The rails are layered so that no single one has to be perfect. The guard limits what the model tries to do, and runs without admin rights limit what it can do if the guard misses something.";
 
 export const RAILS: Rail[] = [
   {
     id: "token",
     name: "Reduced-token launcher",
-    note: "Windows gives a background job started by an admin account a full admin token, whatever the job's settings say. So the launcher makes a filtered copy of its own token (admin group set to deny-only, privileges stripped, medium integrity), checks the copy, and only then starts Claude under it. Each run's log records that the session is not elevated.",
+    note: "Runs never have admin rights. Every run checks this and logs it.",
   },
   {
     id: "guard",
@@ -108,11 +109,11 @@ export const RAILS: Rail[] = [
   {
     id: "caps",
     name: "Caps on every run",
-    note: "A build session builds one issue. A run builds a few issues, one after another, and starts the next only if the last one deployed and enough time is left. Every session has a turn limit and a time limit. A run deploys the server at most once. Runs also hold back when my plan's usage is high.",
+    note: "A build session builds one issue. A run builds a few issues, one after another, and starts the next only if the last one deployed and enough time is left. Every session has a turn limit and a time limit. A run deploys the server at most once.",
   },
   {
     id: "needs-ve",
-    name: "The needs-Ve stop",
+    name: "The stop only I can clear",
     note: "Sometimes a run merges a change but can neither verify the deploy nor finish a verified rollback. Then it stops and sets a flag that only I can clear. Until I clear it, every later run stops before starting a session, and new approvals wait. Later runs cannot overwrite the flag, and if the flag can't be read, the loop treats it as set.",
   },
 ];

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Field, Select, Toast, useToast } from "@/ui";
 import { CATEGORY_LABELS, type Category } from "./dictionary";
 import {
@@ -12,8 +12,9 @@ import {
 } from "./draft";
 import type { Keyword, PostingAnalysis } from "./extract";
 import type { CoverageItem } from "./match";
-import { HOW_IT_WORKS, IMPORTANCE_LABELS, INTRO, STATUS, STEPS, TARGET_LABELS } from "./parts";
+import { HOW_IT_WORKS, IMPORTANCE_LABELS, INTRO, SAMPLE, STATUS, STEPS, TARGET_LABELS } from "./parts";
 import { parseResume, type ParsedResume } from "./resume";
+import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 import { clearResume, loadResume, saveResume } from "./storage";
 import { tailor, type TailorResult } from "./tailor";
 import "./resume-tailor.css";
@@ -313,6 +314,69 @@ function QuestionItem({
   );
 }
 
+/** How many gap questions show before the "Show N more" toggle. */
+const VISIBLE_QUESTIONS = 5;
+
+/**
+ * The first few questions (required first, the order `questionsFor` gives),
+ * the rest behind a toggle. An answered question never hides: the draft and
+ * score use every answer, so the user must be able to see each one.
+ */
+function QuestionList({
+  questions,
+  answers,
+  parsed,
+  onAnswer,
+}: {
+  questions: GapQuestion[];
+  answers: Answers;
+  parsed: ParsedResume;
+  onAnswer: (id: string, answer: Answer) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const restId = useId();
+  const q = STEPS.questions;
+  const top = questions.slice(0, VISIBLE_QUESTIONS);
+  const rest = questions.slice(VISIBLE_QUESTIONS);
+  const answeredRest = rest.filter((question) => answers[question.id] !== undefined);
+  const hidden = rest.length - answeredRest.length;
+  const shownRest = expanded ? rest : answeredRest;
+  const item = (question: GapQuestion) => (
+    <QuestionItem
+      key={question.id}
+      question={question}
+      answer={answers[question.id]}
+      parsed={parsed}
+      onChange={(answer) => onAnswer(question.id, answer)}
+    />
+  );
+  return (
+    <>
+      <ol className="rt-questions">{top.map(item)}</ol>
+      {hidden > 0 && (
+        <Button
+          variant="secondary"
+          className="rt-more"
+          aria-expanded={expanded}
+          aria-controls={restId}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? q.fewer : q.more(hidden)}
+        </Button>
+      )}
+      {rest.length > 0 && (
+        <div
+          id={restId}
+          role={shownRest.length > 0 ? "region" : undefined}
+          aria-label={shownRest.length > 0 ? q.moreRegion : undefined}
+        >
+          {shownRest.length > 0 && <ol className="rt-questions">{shownRest.map(item)}</ol>}
+        </div>
+      )}
+    </>
+  );
+}
+
 /* --------------------------------------------------------------------- App */
 
 export default function ResumeTailorApp() {
@@ -322,6 +386,9 @@ export default function ResumeTailorApp() {
   const [storageOk, setStorageOk] = useState(true);
   const [edited, setEdited] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  /** Sample mode: the boxes hold the fictional example and nothing is saved. */
+  const [sample, setSample] = useState(false);
+  const beforeSample = useRef("");
   const { show, toast } = useToast();
 
   const deferredResume = useDeferredValue(resume);
@@ -336,9 +403,10 @@ export default function ResumeTailorApp() {
   const hasPosting = deferredPosting.trim() !== "";
   const both = hasResume && hasPosting;
 
+  // Never save while the example is showing: the user's saved resume stays as it was.
   useEffect(() => {
-    setStorageOk(saveResume(resume));
-  }, [resume]);
+    if (!sample) setStorageOk(saveResume(resume));
+  }, [resume, sample]);
 
   // Announce the result politely once typing settles, not on every keystroke.
   const score = result.coverage.score;
@@ -359,6 +427,24 @@ export default function ResumeTailorApp() {
     setAnswers({});
     setEdited(null);
     show(STEPS.resume.cleared);
+  };
+
+  const onTrySample = () => {
+    beforeSample.current = resume;
+    setSample(true);
+    setResume(SAMPLE_RESUME);
+    setPosting(SAMPLE_POSTING);
+    setAnswers({});
+    setEdited(null);
+  };
+
+  // Back to empty, or to the saved resume (which sample mode never touched).
+  const onClearSample = () => {
+    setSample(false);
+    setResume(loadResume() || beforeSample.current);
+    setPosting("");
+    setAnswers({});
+    setEdited(null);
   };
 
   const onCopy = async () => {
@@ -388,6 +474,12 @@ export default function ResumeTailorApp() {
           </ol>
           <p>{HOW_IT_WORKS.privacy}</p>
         </details>
+        <div className="rt-sample">
+          <Button variant="secondary" onClick={sample ? onClearSample : onTrySample}>
+            {sample ? SAMPLE.clear : SAMPLE.try}
+          </Button>
+          {sample && <p className="rt-sample__note">{SAMPLE.note}</p>}
+        </div>
       </div>
 
       <div className="rt-layout">
@@ -405,12 +497,14 @@ export default function ResumeTailorApp() {
                 spellCheck={false}
               />
             </Field>
-            <p className="rt-note">{storageOk ? r.note : r.noStorage}</p>
-            <div className="rt-actions">
-              <Button variant="secondary" onClick={onClear} disabled={!resume}>
-                {r.clear}
-              </Button>
-            </div>
+            <p className="rt-note">{sample ? SAMPLE.resumeNote : storageOk ? r.note : r.noStorage}</p>
+            {!sample && (
+              <div className="rt-actions">
+                <Button variant="secondary" onClick={onClear} disabled={!resume}>
+                  {r.clear}
+                </Button>
+              </div>
+            )}
           </Step>
 
           <Step n={2} id="rt-posting" title={p.title}>
@@ -446,17 +540,12 @@ export default function ResumeTailorApp() {
             ) : (
               <>
                 <p className="rt-note">{STEPS.questions.lead}</p>
-                <ol className="rt-questions">
-                  {result.questions.map((question) => (
-                    <QuestionItem
-                      key={question.id}
-                      question={question}
-                      answer={answers[question.id]}
-                      parsed={parsed}
-                      onChange={(answer) => setAnswers((prev) => ({ ...prev, [question.id]: answer }))}
-                    />
-                  ))}
-                </ol>
+                <QuestionList
+                  questions={result.questions}
+                  answers={answers}
+                  parsed={parsed}
+                  onAnswer={(id, answer) => setAnswers((prev) => ({ ...prev, [id]: answer }))}
+                />
               </>
             )}
           </Step>

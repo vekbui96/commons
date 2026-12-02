@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analysePosting } from "./extract";
 import { matchResume } from "./match";
 import { parseResume } from "./resume";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample.fixture";
+import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 
 const coverage = matchResume(SAMPLE_RESUME, analysePosting(SAMPLE_POSTING));
 const covered = (id: string) => coverage.covered.find((c) => c.keyword.id === id);

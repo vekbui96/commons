@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analysePosting, extractTitle, extractYears, lineImportance } from "./extract";
-import { SAMPLE_POSTING } from "./sample.fixture";
+import { SAMPLE_POSTING } from "./sample";
 
 const posting = analysePosting(SAMPLE_POSTING);
 const byId = (id: string) => [...posting.skills, ...posting.certifications].find((k) => k.id === id);

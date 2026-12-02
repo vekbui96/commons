@@ -55,6 +55,23 @@
   padding-left: var(--space-5);
 }
 
+/* ---------- Try an example ---------- */
+.rt-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.rt-sample__note {
+  flex: 1 1 18rem;
+  max-width: 44rem;
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--warn);
+  font-size: var(--text-sm);
+}
+
 /* ---------- Layout ---------- */
 .rt-layout,
 .rt-inputs,
@@ -271,6 +288,10 @@
 }
 
 /* ---------- Questions ---------- */
+.rt-more {
+  justify-self: start;
+}
+
 .rt-questions {
   display: grid;
   gap: var(--space-5);
@@ -451,6 +472,7 @@
   .rt-covered,
   .rt-check,
   .rt-question,
+  .rt-sample__note,
   .rt-how {
     border-color: CanvasText;
   }

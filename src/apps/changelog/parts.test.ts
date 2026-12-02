@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import manifest from "./manifest";
 import { allText, ENTRIES, formatDate, PROJECT_ORDER } from "./parts";
 
 /**
@@ -68,6 +69,11 @@ describe("changelog content", () => {
       "bumped to 0.40.16",
     ])
       expect(scan(bad), bad).not.toEqual([]);
+  });
+
+  it("speaks in the first person, never the owner's name", () => {
+    expect([manifest.description, ...allText()].filter((text) => /\bVe\b/.test(text))).toEqual([]);
+    expect(manifest.description).toMatch(/^What I've shipped lately/);
   });
 
   it("has 15 to 25 entries, newest first, each with real dates, a known project and both lines", () => {

@@ -260,3 +260,12 @@
     --tint-stone-fg: var(--stone-300);
   }
 }
+
+/* Very wide screens: the wide column (apps with `wide: true`) steps up so it
+   doesn't float in a sea of background. The top bar uses the same token, so it
+   stays aligned with the content. */
+@media (min-width: 100rem) {
+  :root {
+    --column-wide: 82.5rem; /* ~1320px, from 1600px viewports */
+  }
+}

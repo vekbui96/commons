@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBullet, skillsInLine, tidyDetail, toMarkdown } from "./draft";
 import { analysePosting, type Keyword } from "./extract";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample.fixture";
+import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 import { tailor } from "./tailor";
 
 const kubernetes: Keyword = analysePosting("Requirements: Kubernetes").skills[0];

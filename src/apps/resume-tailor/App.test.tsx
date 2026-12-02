@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import ResumeTailorApp from "./App";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample.fixture";
+import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 import { RESUME_KEY } from "./storage";
 
 function fill(label: RegExp, value: string) {
@@ -129,5 +129,69 @@ describe("Resume tailor", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("tries the example without touching the saved resume, and clears back to it", () => {
+    window.localStorage.setItem(RESUME_KEY, "My real resume");
+    render(<ResumeTailorApp />);
+    fireEvent.click(screen.getByRole("button", { name: "Try an example" }));
+
+    const resume = screen.getByLabelText(/Resume, as plain text/) as HTMLTextAreaElement;
+    expect(resume.value).toBe(SAMPLE_RESUME);
+    expect((screen.getByLabelText(/Job posting/) as HTMLTextAreaElement).value).toBe(SAMPLE_POSTING);
+    expect(screen.getByText(/Showing sample data: a made-up resume and job posting/)).toBeInTheDocument();
+    expect(screen.getByText("Estimated match")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear saved resume" })).toBeNull();
+    expect(window.localStorage.getItem(RESUME_KEY)).toBe("My real resume");
+
+    // Editing while the example shows still saves nothing.
+    fill(/Resume, as plain text/, `${SAMPLE_RESUME}\nMore`);
+    expect(window.localStorage.getItem(RESUME_KEY)).toBe("My real resume");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear example" }));
+    expect((screen.getByLabelText(/Resume, as plain text/) as HTMLTextAreaElement).value).toBe(
+      "My real resume",
+    );
+    expect((screen.getByLabelText(/Job posting/) as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByText(/Showing sample data/)).toBeNull();
+    expect(window.localStorage.getItem(RESUME_KEY)).toBe("My real resume");
+  });
+
+  it("clears the example back to an empty page when nothing was saved", () => {
+    render(<ResumeTailorApp />);
+    fireEvent.click(screen.getByRole("button", { name: "Try an example" }));
+    expect(window.localStorage.getItem(RESUME_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear example" }));
+    expect((screen.getByLabelText(/Resume, as plain text/) as HTMLTextAreaElement).value).toBe("");
+    expect(window.localStorage.getItem(RESUME_KEY)).toBeNull();
+  });
+
+  it("shows five gap questions and keeps the rest behind a toggle, answered ones always visible", () => {
+    render(<ResumeTailorApp />);
+    fill(/Resume, as plain text/, SAMPLE_RESUME);
+    fill(/Job posting/, SAMPLE_POSTING);
+    const questions = screen.getByRole("region", { name: /Questions for the gaps/ });
+    const groups = () => within(questions).getAllByRole("group");
+    expect(groups()).toHaveLength(5);
+    expect(groups()[0]).toHaveAccessibleName(/asks for/);
+
+    const toggle = within(questions).getByRole("button", { name: /^Show \d+ more questions?$/ });
+    const total = 5 + Number(/\d+/.exec(toggle.textContent ?? "")?.[0]);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const region = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(region).toHaveAttribute("role", "region");
+    expect(groups()).toHaveLength(total);
+
+    // Answer one of the extra questions, then collapse: it stays on screen.
+    const last = groups()[total - 1]!;
+    const prompt = last.querySelector("legend")?.textContent ?? "";
+    fireEvent.click(within(last).getByRole("radio", { name: "No" }));
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(groups()).toHaveLength(6);
+    expect(groups()[5]?.querySelector("legend")?.textContent).toBe(prompt);
+    expect(toggle).toHaveTextContent(`Show ${total - 6} more question${total - 6 === 1 ? "" : "s"}`);
   });
 });

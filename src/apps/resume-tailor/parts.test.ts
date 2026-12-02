@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allText, HOW_IT_WORKS, STEPS } from "./parts";
+import { allText, HOW_IT_WORKS, SAMPLE, STEPS } from "./parts";
+import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 
 const dir = import.meta.dirname;
 const files = readdirSync(dir).filter((name) => name !== "parts.test.ts");
@@ -69,5 +70,16 @@ describe("resume tailor: public page safety", () => {
     expect(HOW_IT_WORKS.lead).toMatch(/nothing you paste is uploaded/);
     expect(STEPS.resume.note).toBe("Stays in your browser. Nothing is uploaded.");
     expect(STEPS.match.scoreNote).toMatch(/estimate/i);
+  });
+
+  it("keeps the shown example fictional and says it is sample data", () => {
+    expect(SAMPLE.note).toMatch(/sample data/i);
+    expect(SAMPLE.note).toMatch(/Nothing is saved/);
+    for (const email of SAMPLE_RESUME.match(/[\w.+-]+@[\w.-]+/g) ?? [])
+      expect(email).toMatch(/@example\.com$/);
+    for (const phone of SAMPLE_RESUME.match(/\(\d{3}\) \d{3}-\d{4}/g) ?? [])
+      expect(phone).toMatch(/^\(555\) 01/);
+    const text = [SAMPLE_RESUME, SAMPLE_POSTING].join("\n");
+    expect(text).not.toMatch(/vekbui|\bVe\b|tommy|\bbui\b/i);
   });
 });
