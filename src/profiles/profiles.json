@@ -8,6 +8,13 @@
       "aliases": [],
       "inheritsGuest": true,
       "apps": ["units", "cardlens", "home-server"]
+    },
+    {
+      "id": "recruiter",
+      "name": "Recruiter",
+      "aliases": [],
+      "inheritsGuest": true,
+      "apps": ["home-server", "cardlens"]
     }
   ]
 }

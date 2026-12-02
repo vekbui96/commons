@@ -55,6 +55,17 @@ describe("the bundled profiles.json", () => {
       "units",
     ]);
   });
+
+  it("gives the recruiter Portfolio, Server map and CardLens, by id or by name", () => {
+    const parsed = loadProfiles();
+    const ids = registry.map((app) => app.manifest.id);
+    expect(findProfile(parsed, "Recruiter")?.id).toBe("recruiter");
+    expect([...enabledAppIds(parsed, findProfile(parsed, "recruiter"), ids)].sort()).toEqual([
+      "cardlens",
+      "home-server",
+      "portfolio",
+    ]);
+  });
 });
 
 describe("parseProfiles", () => {
