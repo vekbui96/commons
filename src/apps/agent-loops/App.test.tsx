@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import AgentLoopsApp from "./App";
 
-describe("How my agents ship code (agent-loops)", () => {
+describe("Agentic Workflow: How My Agents Ship (agent-loops)", () => {
   it("shows the flow, the rails, the reasons and the stories", () => {
     render(<AgentLoopsApp />);
     for (const heading of ["The flow", "Safety rails", "Why it is shaped this way", "When the rails held"])

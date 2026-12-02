@@ -1,5 +1,7 @@
-/* How my agents ship code (agent-loops): layout only, tokens only. A reading
-   page: one column, numbered flow, plain lists, no cards inside cards. */
+/* Agentic Workflow: How My Agents Ship (agent-loops): layout only, tokens
+   only. Phones: one reading column, numbered flow, plain lists. Wider screens (the manifest asks
+   for the wide column): prose keeps a ~70ch measure while the flow, rails,
+   reasons and stories spread into grids. Cards sit on the page, never in cards. */
 
 .al {
   display: grid;
@@ -131,10 +133,77 @@
   font-size: var(--text-sm);
 }
 
+/* ---------- Wider screens ---------- */
+@media (min-width: 48rem) {
+  .al-intro p,
+  .al .al-lede,
+  .al-step__body {
+    max-width: 70ch;
+  }
+
+  /* Rails and reasons become a grid of plain cards. */
+  .al-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .al-list > li {
+    padding: var(--space-5);
+    border: var(--hairline) solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .al-story {
+    max-width: 70ch;
+  }
+}
+
+@media (min-width: 64rem) {
+  .al {
+    gap: var(--space-16);
+  }
+
+  /* The two intro paragraphs side by side, each at a comfortable measure. */
+  .al-intro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+
+  /* The flow reads down the left column (1-4), then down the right (5-7). */
+  .al-flow {
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: var(--space-12);
+  }
+  .al-step:nth-child(4)::before {
+    display: none;
+  }
+
+  .al-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The three stories as cards side by side. */
+  .al-stories {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .al-story {
+    max-width: none;
+    padding: var(--space-6);
+    border: var(--hairline) solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+}
+
 @media (forced-colors: active) {
   .al-step__num,
   .al-step::before,
   .al-list > li,
+  .al-story,
   .al-tag {
     border-color: CanvasText;
   }

@@ -8,4 +8,5 @@ export default defineApp({
   tint: "stone",
   kind: "internal",
   visibility: "public",
+  wide: true,
 });

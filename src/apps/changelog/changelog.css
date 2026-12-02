@@ -1,6 +1,7 @@
 /* Changelog: layout only, tokens only. A dated list on one line of rules,
    no cards. The project filter reuses the kit's segmented control and wraps
-   on phones. */
+   on phones. Wide screens (the manifest asks for the wide column): date and
+   project in a left column, the title above problem and shipped side by side. */
 
 .cl {
   display: grid;
@@ -12,6 +13,7 @@
 }
 
 .cl-intro {
+  max-width: 70ch;
   font-size: var(--text-md);
 }
 
@@ -96,6 +98,43 @@
   }
   .cl-entry__lines dt {
     padding-top: 0.125rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .cl-entry {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    grid-template-areas:
+      "meta title"
+      "meta lines";
+    column-gap: var(--space-8);
+    row-gap: var(--space-3);
+    padding: var(--space-6) 0;
+  }
+  .cl-entry__meta {
+    grid-area: meta;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: start;
+    padding-top: var(--space-1);
+  }
+  .cl-entry__title {
+    grid-area: title;
+  }
+
+  /* Problem and shipped side by side, each label above its line. */
+  .cl-entry__lines {
+    grid-area: lines;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+  .cl-entry__lines > div {
+    grid-template-columns: none;
+    align-content: start;
+    gap: var(--space-1);
+  }
+  .cl-entry__lines dt {
+    padding-top: 0;
   }
 }
 

@@ -204,7 +204,9 @@ describe("profiles editor", () => {
 
   it("offers every public app, the new ones included, to Guest, an existing profile and a new one", async () => {
     const names = publicAppNames();
-    expect(names).toEqual(expect.arrayContaining(["How my agents ship code", "Changelog", "Server map"]));
+    expect(names).toEqual(
+      expect.arrayContaining(["Agentic Workflow: How My Agents Ship", "Changelog", "Server map"]),
+    );
     const user = await open();
 
     await user.click(screen.getByRole("button", { name: "Edit Guest" }));
@@ -214,7 +216,7 @@ describe("profiles editor", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Tammy" }));
     const tammy = screen.getByTestId("pe-form");
     expect(offeredIn(tammy).map(nameOf)).toEqual(names);
-    await user.click(within(tammy).getByRole("checkbox", { name: /How my agents ship code/ }));
+    await user.click(within(tammy).getByRole("checkbox", { name: /Agentic Workflow: How My Agents Ship/ }));
     await user.click(within(tammy).getByRole("checkbox", { name: /Changelog/ }));
     await user.click(within(tammy).getByRole("button", { name: "Save" }));
     await screen.findByTestId("pe-list");

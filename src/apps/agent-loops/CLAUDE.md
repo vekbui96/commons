@@ -1,4 +1,4 @@
-# How my agents ship code (agent-loops)
+# Agentic Workflow: How My Agents Ship (agent-loops)
 
 A static, one-page case study of Ve's innovation loops at `#/apps/agent-loops`. Internal, public, backend: none. Given to `recruiter` in the bundled profiles; assignable to any profile.
 
