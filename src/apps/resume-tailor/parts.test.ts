@@ -1,0 +1,73 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { allText, HOW_IT_WORKS, STEPS } from "./parts";
+
+const dir = import.meta.dirname;
+const files = readdirSync(dir).filter((name) => name !== "parts.test.ts");
+const read = (name: string) => readFileSync(join(dir, name), "utf8");
+
+/** Things this public page must never contain. Checked against every file here (except this test). */
+const LEAKS: [string, RegExp][] = [
+  ["a network host name", /\.ts\.net|\.local\b|\b[a-z]+-pc\b/i],
+  ["the VPN product's name", /tailscale|funnel/i],
+  ["a port number", /localhost|:\d{4,5}\b|\bport \d+/i],
+  ["an IP address", /\b\d{1,3}(\.\d{1,3}){3}\b/],
+  ["a Windows path", /\b[A-Z]:\\/],
+  ["a service manager or account", /\bnssm\b|nt service|scheduled task/i],
+  ["a web address", /https?:\/\//i],
+  ["the owner's name or handle", /vekbui|\bbui\b|tommy/i],
+  ["a real email domain", /@(?!example\.com)[a-z0-9-]+\.[a-z]{2,}/i],
+];
+
+/** Network calls of any kind: resume and posting text must never leave the browser. */
+const NETWORK: [string, RegExp][] = [
+  ["fetch", /\bfetch\s*\(/],
+  ["XMLHttpRequest", /XMLHttpRequest/],
+  ["sendBeacon", /sendBeacon/],
+  ["WebSocket", /WebSocket/],
+  ["EventSource", /EventSource/],
+  ["the API client", /@\/api\b|\/api\//],
+  ["a remote import", /import\s*\(\s*["'`]\s*(?:https?:)?\/\//],
+];
+
+const scan = (text: string, rules: [string, RegExp][]) =>
+  rules.filter(([, re]) => re.test(text)).map(([what]) => what);
+
+describe("resume tailor: public page safety", () => {
+  it("leaks nothing private in any file", () => {
+    const problems = files.flatMap((name) => scan(read(name), LEAKS).map((what) => `${name}: ${what}`));
+    expect(problems).toEqual([]);
+  });
+
+  it("makes no network calls in the app's code", () => {
+    const code = files.filter((name) => /\.tsx?$/.test(name) && !name.includes(".test."));
+    expect(code.length).toBeGreaterThan(5);
+    const problems = code.flatMap((name) => scan(read(name), NETWORK).map((what) => `${name}: ${what}`));
+    expect(problems).toEqual([]);
+  });
+
+  it("this guard would catch each kind of network call", () => {
+    for (const sample of [
+      "await fetch('/x')",
+      "new XMLHttpRequest()",
+      "navigator.sendBeacon('/x')",
+      "new WebSocket('wss://x')",
+    ])
+      expect(scan(sample, NETWORK)).not.toEqual([]);
+  });
+
+  it("says nothing on the page about AI or rewriting", () => {
+    const problems = allText().filter((text) =>
+      /\bAI\b|artificial intelligence|\bLLM\b|\bGPT\b|rewrit/i.test(text),
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("explains, in the first person, that nothing leaves the browser", () => {
+    expect(HOW_IT_WORKS.lead).toMatch(/^I built this to tailor my own resume/);
+    expect(HOW_IT_WORKS.lead).toMatch(/nothing you paste is uploaded/);
+    expect(STEPS.resume.note).toBe("Stays in your browser. Nothing is uploaded.");
+    expect(STEPS.match.scoreNote).toMatch(/estimate/i);
+  });
+});

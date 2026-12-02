@@ -1,0 +1,460 @@
+/* Resume tailor: layout only, tokens only. Steps are plain sections divided by
+   a rule (no cards). Phone first: one column; from 64rem the inputs sit left
+   and the results right, with the draft full width underneath. */
+
+.rt {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.rt * {
+  min-width: 0;
+}
+
+.rt-top {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rt-intro {
+  margin: 0;
+  max-width: 44rem;
+  font-size: var(--text-md);
+}
+
+/* ---------- How it works ---------- */
+.rt-how {
+  max-width: 44rem;
+  border-left: 3px solid var(--accent);
+  padding-left: var(--space-4);
+}
+
+.rt-how__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.rt-how__summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.rt-how p,
+.rt-how__steps {
+  margin: 0 0 var(--space-3);
+}
+
+.rt-how__steps {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+
+/* ---------- Layout ---------- */
+.rt-layout,
+.rt-inputs,
+.rt-results {
+  display: grid;
+  gap: var(--space-8);
+  align-content: start;
+}
+
+.rt-step {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding-top: var(--space-5);
+  border-top: var(--hairline) solid var(--line);
+}
+
+.rt-step__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+
+.rt-step__n {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+
+.rt-sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.rt-empty,
+.rt-muted,
+.rt-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- Text areas ---------- */
+.rt-textarea {
+  min-height: 14rem;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.rt-textarea--short {
+  min-height: 4.5rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+}
+
+.rt-textarea--draft {
+  min-height: 28rem;
+}
+
+/* ---------- What ATS looks for ---------- */
+.rt-facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.rt-facts dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rt-facts dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.rt-groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rt-group__title {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.rt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.rt-chip--missing {
+  border-style: dashed;
+}
+
+.rt-chip__count {
+  color: var(--text-muted);
+}
+
+.rt-tag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.rt-tag[data-importance="required"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rt-tag[data-importance="preferred"] {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+/* ---------- Match ---------- */
+.rt-match {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rt-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.rt-score {
+  display: grid;
+}
+
+.rt-score__value {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  color: var(--accent);
+}
+
+.rt-score__label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rt-columns {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rt-coverage {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-covered {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--ok);
+}
+
+.rt-covered__name {
+  font-weight: var(--weight-semibold);
+}
+
+.rt-covered__place {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Questions ---------- */
+.rt-questions {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-question {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 3px dashed var(--line-strong);
+}
+
+.rt-question__set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rt-question__prompt {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.rt-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rt-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.rt-choice input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.rt-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.rt-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rt-question__more {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rt-preview {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.rt-preview__label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Format checks ---------- */
+.rt-checks {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt-check {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--ok);
+}
+
+.rt-check[data-status="warn"] {
+  border-left-style: dashed;
+  border-left-color: var(--warn);
+}
+
+.rt-check__status {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--ok);
+}
+
+.rt-check[data-status="warn"] .rt-check__status {
+  color: var(--warn);
+}
+
+.rt-check__label {
+  font-weight: var(--weight-semibold);
+}
+
+.rt-check__detail {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Draft ---------- */
+.rt-draft {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rt-suggestions ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.rt-suggestion__value {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.rt-edited {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 48rem) {
+  .rt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+@media (min-width: 64rem) {
+  .rt-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+  .rt-inputs .rt-textarea {
+    min-height: 18rem;
+  }
+}
+
+@media (hover: hover) {
+  .rt-choice:hover {
+    border-color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .rt-chip,
+  .rt-choice,
+  .rt-covered,
+  .rt-check,
+  .rt-question,
+  .rt-how {
+    border-color: CanvasText;
+  }
+  .rt-choice:has(input:checked) {
+    border-width: 3px;
+  }
+}
