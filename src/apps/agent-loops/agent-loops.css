@@ -1,0 +1,141 @@
+/* How my agents ship code (agent-loops): layout only, tokens only. A reading
+   page: one column, numbered flow, plain lists, no cards inside cards. */
+
+.al {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.al p {
+  margin: 0;
+}
+
+.al h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+.al h3 {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.al-intro {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.al .al-lede {
+  margin-bottom: var(--space-6);
+  color: var(--text-muted);
+}
+
+/* ---------- The flow: numbered steps on a line ---------- */
+.al-flow {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.al-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--space-8) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+
+/* The line joining one step's number to the next. */
+.al-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: var(--space-8);
+  bottom: 0;
+  left: calc(var(--space-8) / 2);
+  border-left: 2px solid var(--line-strong);
+}
+
+.al-step__num {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.al-step__body {
+  padding-top: var(--space-1);
+}
+
+/* ---------- Rails and reasons ---------- */
+.al-list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.al-list > li {
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--line-strong);
+}
+
+/* ---------- Stories ---------- */
+.al-stories {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.al-story {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  border-top: var(--hairline) solid var(--line-strong);
+}
+
+.al-story h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.al-tag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.al-footer {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (forced-colors: active) {
+  .al-step__num,
+  .al-step::before,
+  .al-list > li,
+  .al-tag {
+    border-color: CanvasText;
+  }
+}

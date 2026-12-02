@@ -1,0 +1,107 @@
+/* Changelog: layout only, tokens only. A dated list on one line of rules,
+   no cards. The project filter reuses the kit's segmented control and wraps
+   on phones. */
+
+.cl {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.cl p {
+  margin: 0;
+}
+
+.cl-intro {
+  font-size: var(--text-md);
+}
+
+.cl-filter {
+  flex-wrap: wrap;
+  justify-self: start;
+  max-width: 100%;
+}
+
+.cl-count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.cl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cl-entry {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  border-top: var(--hairline) solid var(--line);
+}
+
+.cl-entry:last-child {
+  border-bottom: var(--hairline) solid var(--line);
+}
+
+.cl-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.cl-tag {
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+.cl-entry__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+
+.cl-entry__lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.cl-entry__lines > div {
+  display: grid;
+  gap: 0;
+}
+
+.cl-entry__lines dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.cl-entry__lines dd {
+  margin: 0;
+}
+
+/* Wider screens: the label sits beside its line. */
+@media (min-width: 40rem) {
+  .cl-entry__lines > div {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .cl-entry__lines dt {
+    padding-top: 0.125rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .cl-entry,
+  .cl-tag {
+    border-color: CanvasText;
+  }
+}

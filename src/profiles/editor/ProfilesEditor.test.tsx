@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { resetReachability, resetSession } from "@/api/client";
+import { registry } from "@/registry/registry";
 import ProfilesEditor from "./ProfilesEditor";
 import type { DraftState, PublishStatus } from "./api";
 
@@ -95,6 +96,21 @@ async function open() {
 
 const sent = (method: string, url: string) => requests.filter((r) => r.method === method && r.url === url);
 
+/** Every public app in registry order: what any profile (or Guest) may be given. */
+function publicAppNames(): string[] {
+  return registry.filter((app) => app.manifest.visibility === "public").map((app) => app.manifest.name);
+}
+
+function offeredIn(form: HTMLElement): HTMLInputElement[] {
+  return within(form)
+    .getAllByRole("checkbox", { name: /./ })
+    .filter((b) => b.getAttribute("role") !== "switch") as HTMLInputElement[];
+}
+
+function nameOf(box: HTMLElement): string {
+  return box.closest("label")!.querySelector(".pe-check__name")!.textContent ?? "";
+}
+
 describe("profiles editor", () => {
   it("lists Guest and the profiles with their app counts, and shows unpublished changes", async () => {
     await open();
@@ -122,7 +138,7 @@ describe("profiles editor", () => {
       .getAllByRole("checkbox", { name: /./ })
       .filter((b) => b.getAttribute("role") !== "switch");
     const offered = boxes.map((b) => b.closest("label")!.querySelector(".pe-check__name")!.textContent);
-    expect(offered).toEqual(["CardLens", "Portfolio", "Server map", "Units"]);
+    expect(offered).toEqual(publicAppNames());
     expect(within(screen.getByTestId("pe-effective")).getByText("Portfolio")).toBeInTheDocument();
     await user.click(within(form).getByRole("checkbox", { name: /Units/ }));
     await user.click(within(form).getByRole("switch", { name: /Includes guest apps/ }));
@@ -184,6 +200,37 @@ describe("profiles editor", () => {
     expect(problems).toHaveTextContent('"tam" already picks profile "tamsin"');
     expect(problems).toHaveTextContent("name is too long");
     expect(screen.getByTestId("pe-form")).toBeInTheDocument();
+  });
+
+  it("offers every public app, the new ones included, to Guest, an existing profile and a new one", async () => {
+    const names = publicAppNames();
+    expect(names).toEqual(expect.arrayContaining(["How my agents ship code", "Changelog", "Server map"]));
+    const user = await open();
+
+    await user.click(screen.getByRole("button", { name: "Edit Guest" }));
+    expect(offeredIn(screen.getByTestId("pe-guest-form")).map(nameOf)).toEqual(names);
+    await user.click(within(screen.getByTestId("pe-guest-form")).getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Edit Tammy" }));
+    const tammy = screen.getByTestId("pe-form");
+    expect(offeredIn(tammy).map(nameOf)).toEqual(names);
+    await user.click(within(tammy).getByRole("checkbox", { name: /How my agents ship code/ }));
+    await user.click(within(tammy).getByRole("checkbox", { name: /Changelog/ }));
+    await user.click(within(tammy).getByRole("button", { name: "Save" }));
+    await screen.findByTestId("pe-list");
+    expect(sent("PUT", `${P}/profiles/tammy`)[0]!.body).toMatchObject({
+      apps: expect.arrayContaining(["agent-loops", "changelog", "units", "cardlens"]),
+    });
+
+    await user.click(screen.getByRole("button", { name: "Add profile" }));
+    const fresh = screen.getByTestId("pe-form");
+    expect(offeredIn(fresh).map(nameOf)).toEqual(names);
+    await user.type(within(fresh).getByLabelText("Name"), "Hiring manager");
+    for (const box of offeredIn(fresh)) await user.click(box);
+    await user.click(within(fresh).getByRole("button", { name: "Save" }));
+    await screen.findByTestId("pe-list");
+    const ids = registry.filter((app) => app.manifest.visibility === "public").map((app) => app.manifest.id);
+    expect(sent("PUT", `${P}/profiles/hiring-manager`)[0]!.body).toMatchObject({ apps: ids });
   });
 
   it("edits the guest apps", async () => {

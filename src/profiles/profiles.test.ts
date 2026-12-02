@@ -56,14 +56,44 @@ describe("the bundled profiles.json", () => {
     ]);
   });
 
-  it("gives the recruiter Portfolio and Server map, by id or by name", () => {
+  it("gives the recruiter Portfolio, Server map, the agent loops case study and the changelog, by id or by name", () => {
     const parsed = loadProfiles();
     const ids = registry.map((app) => app.manifest.id);
     expect(findProfile(parsed, "Recruiter")?.id).toBe("recruiter");
     expect([...enabledAppIds(parsed, findProfile(parsed, "recruiter"), ids)].sort()).toEqual([
+      "agent-loops",
+      "changelog",
       "home-server",
       "portfolio",
     ]);
+  });
+
+  it("keeps the agent loops and changelog apps off the guest and Tammy defaults", () => {
+    const parsed = loadProfiles();
+    const ids = registry.map((app) => app.manifest.id);
+    for (const profile of [undefined, findProfile(parsed, "tammy")]) {
+      const enabled = enabledAppIds(parsed, profile, ids);
+      expect(enabled.has("agent-loops")).toBe(false);
+      expect(enabled.has("changelog")).toBe(false);
+    }
+  });
+
+  it("lets any profile, the guest view included, enable any public app", () => {
+    const ids = registry.map((app) => app.manifest.id);
+    const publicIds = registry
+      .filter((app) => app.manifest.visibility === "public")
+      .map((app) => app.manifest.id);
+    expect(publicIds).toEqual(expect.arrayContaining(["agent-loops", "changelog"]));
+    for (const id of publicIds) {
+      const withApp: ProfilesConfig = {
+        version: 1,
+        guest: { apps: [id] },
+        profiles: [{ id: "someone-new", name: "Someone new", aliases: [], inheritsGuest: false, apps: [id] }],
+      };
+      expect(unknownAppIds(parseProfiles(withApp), publicIds)).toEqual([]);
+      expect([...enabledAppIds(withApp, undefined, ids)]).toEqual([id]);
+      expect([...enabledAppIds(withApp, withApp.profiles[0], ids)]).toEqual([id]);
+    }
   });
 });
 

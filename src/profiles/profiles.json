@@ -14,7 +14,7 @@
       "name": "Recruiter",
       "aliases": [],
       "inheritsGuest": true,
-      "apps": ["portfolio", "home-server"]
+      "apps": ["portfolio", "home-server", "agent-loops", "changelog"]
     }
   ]
 }
