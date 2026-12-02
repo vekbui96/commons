@@ -56,12 +56,11 @@ describe("the bundled profiles.json", () => {
     ]);
   });
 
-  it("gives the recruiter Portfolio, Server map and CardLens, by id or by name", () => {
+  it("gives the recruiter Portfolio and Server map, by id or by name", () => {
     const parsed = loadProfiles();
     const ids = registry.map((app) => app.manifest.id);
     expect(findProfile(parsed, "Recruiter")?.id).toBe("recruiter");
     expect([...enabledAppIds(parsed, findProfile(parsed, "recruiter"), ids)].sort()).toEqual([
-      "cardlens",
       "home-server",
       "portfolio",
     ]);

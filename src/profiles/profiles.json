@@ -14,7 +14,7 @@
       "name": "Recruiter",
       "aliases": [],
       "inheritsGuest": true,
-      "apps": ["home-server", "cardlens"]
+      "apps": ["portfolio", "home-server"]
     }
   ]
 }
