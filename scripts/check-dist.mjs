@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 import { privateAppFolders, privateTabIds, resolveTarget } from "../build/target.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DIST = join(ROOT, "dist");
+// COMMONS_DIST_DIR: another folder to check (tests use a temporary one).
+const DIST = process.env.COMMONS_DIST_DIR || join(ROOT, "dist");
 const APPS = join(ROOT, "src", "apps");
 const TAB_DEFS = join(ROOT, "src", "tabs", "defs");
 const target = resolveTarget(process.argv[2]);
@@ -66,7 +67,16 @@ const nfcPrivate = [
   { what: "NFC private API path (/api/apps/nfc-controls)", needles: ["/api/apps/nfc-controls"] },
 ];
 
-const items = [...privateApps, ...privateTabs, ...opsHub, ...nfcPrivate];
+// Resume tailor's saved-jobs screens (src/apps/resume-tailor/private-ai/): a
+// private-only folder inside a public app, loaded only when COMMONS_TARGET is
+// private. Its module path, its API prefix and its main label stay out of Pages.
+const resumeTailorPrivate = [
+  { what: "resume tailor private module (resume-tailor/private-ai)", needles: ["resume-tailor/private-ai"] },
+  { what: "resume tailor API path (/api/apps/resume-tailor/)", needles: ["/api/apps/resume-tailor/"] },
+  { what: 'resume tailor label ("Rewrite with AI")', needles: ["Rewrite with AI"] },
+];
+
+const items = [...privateApps, ...privateTabs, ...opsHub, ...nfcPrivate, ...resumeTailorPrivate];
 if (items.length === 0) {
   console.log(`check-dist (${target}): no private apps or tabs in src/; nothing to check.`);
   process.exit(0);

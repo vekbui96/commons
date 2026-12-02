@@ -1,4 +1,14 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button, Field, Select, Toast, useToast } from "@/ui";
 import { CATEGORY_LABELS, type Category } from "./dictionary";
 import {
@@ -18,6 +28,12 @@ import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 import { clearResume, loadResume, saveResume } from "./storage";
 import { tailor, type TailorResult } from "./tailor";
 import "./resume-tailor.css";
+
+// Private build only: the saved-jobs screens in ./private-ai/. The condition is a
+// build-time literal, so the public bundle drops this import and the folder entirely
+// (scripts/check-dist.mjs checks it).
+const PrivateExtras =
+  import.meta.env.COMMONS_TARGET === "private" ? lazy(() => import("./private-ai/PrivateAi")) : null;
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -460,7 +476,7 @@ export default function ResumeTailorApp() {
   const p = STEPS.posting;
   const d = STEPS.draft;
 
-  return (
+  const view = (
     <div className="rt">
       <div className="rt-top">
         <p className="rt-intro">{INTRO}</p>
@@ -628,5 +644,15 @@ export default function ResumeTailorApp() {
       </div>
       <Toast {...toast} />
     </div>
+  );
+
+  if (!PrivateExtras) return view;
+  return (
+    <Suspense fallback={view}>
+      <PrivateExtras
+        tailorView={view}
+        source={{ resume: deferredResume, posting: deferredPosting, result, answers }}
+      />
+    </Suspense>
   );
 }

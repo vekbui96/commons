@@ -5,7 +5,11 @@ import { allText, HOW_IT_WORKS, SAMPLE, STEPS } from "./parts";
 import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 
 const dir = import.meta.dirname;
-const files = readdirSync(dir).filter((name) => name !== "parts.test.ts");
+const files = readdirSync(dir, { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name !== "parts.test.ts")
+  .map((entry) => entry.name);
+/** The private build's saved-jobs screens: they call the API, but leak nothing either. */
+const privateFiles = readdirSync(join(dir, "private-ai")).map((name) => `private-ai/${name}`);
 const read = (name: string) => readFileSync(join(dir, name), "utf8");
 
 /** Things this public page must never contain. Checked against every file here (except this test). */
@@ -38,6 +42,14 @@ const scan = (text: string, rules: [string, RegExp][]) =>
 describe("resume tailor: public page safety", () => {
   it("leaks nothing private in any file", () => {
     const problems = files.flatMap((name) => scan(read(name), LEAKS).map((what) => `${name}: ${what}`));
+    expect(problems).toEqual([]);
+  });
+
+  it("leaks nothing private in the private-build folder either", () => {
+    expect(privateFiles.length).toBeGreaterThan(3);
+    const problems = privateFiles.flatMap((name) =>
+      scan(read(name), LEAKS).map((what) => `${name}: ${what}`),
+    );
     expect(problems).toEqual([]);
   });
 
