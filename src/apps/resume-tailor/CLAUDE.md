@@ -2,14 +2,13 @@
 
 Tailors a pasted resume to a pasted job posting at `#/apps/resume-tailor`. Internal, public, backend: none. In no bundled profile; Ve turns it on per profile in the Profiles editor.
 
-- `App.tsx`: the seven steps (inputs left, results right from 64rem; draft full width); top 5 gap questions, the rest behind a toggle (answered ones always show). `parts.ts`: fixed wording and question templates; `checks.ts` holds its own check messages.
-- Pure, tested logic: `dictionary.ts` (skills, tools, certifications + aliases; extend here), `terms.ts` (alias regexes), `extract.ts` (posting), `resume.ts` (sections, entries), `match.ts` (coverage, score), `checks.ts` (format), `draft.ts` (questions, bullets, draft, Markdown), `tailor.ts` (one `TailorResult`, version 1, for a later private step).
-- `storage.ts`: only the resume, key `commons.resume-tailor.resume`, every access in try/catch. `resume-tailor.css`: layout only, tokens only. `sample.ts`: the fictional example behind "Try an example" (also used by tests). Sample mode never saves, so the user's saved resume is untouched; "Clear example" restores it (or empty).
+- `App.tsx`: the seven steps (inputs left, results right from 64rem; draft full width); top 5 gap questions, the rest behind a toggle. `parts.ts`: fixed wording (incl. the template help); `checks.ts` holds its own check messages.
+- Pure, tested logic: `dictionary.ts`, `terms.ts`, `extract.ts` (posting), `resume.ts` (sections, entries; knows template markdown), `match.ts`, `checks.ts`, `draft.ts` (questions, bullets, plain draft), `tailor.ts` (one `TailorResult`).
+- **Template format** (front matter header, `## Section`, `### Company | Title`, `_dates_`, `#### Group`, `- **Label:** a, b`): `model.ts` (the `Resume` model), `template.ts` (parse with warnings, lossless serialize, `BLANK_TEMPLATE`), `fromText.ts` (plain text -> model), `tailorModel.ts` (the draft on the model: bullets under the chosen entry/group, skills into the matching label line).
+- **PDF**: `layout.ts` (pure layout engine: wrapping, pagination, keep-with-next, running header, CONTINUED, footer), `pdf.ts` (pdf-lib, standard Helvetica, real text). Only ever `import("./pdf")` lazily, so pdf-lib stays out of the main bundle. `storage.ts`: only the resume, key `commons.resume-tailor.resume`, try/catch. `sample.ts`: the fictional example (plain + `SAMPLE_TEMPLATE`), the only resume tests may use. Sample mode never saves.
 
-Rules:
-
-- **Everything stays in the browser.** No fetch, XMLHttpRequest, sendBeacon, WebSocket or API client; `parts.test.ts` fails if any appears (top-level files). No AI wording in the public UI.
-- **`private-ai/` is private build only**: saved AI rewrite jobs (Tailor + Rewrite with AI, Jobs, Questions, My context) on `/api/apps/resume-tailor/` via `src/api/client.ts`; contract: the resume-tailor section of `docs/api-contract.md`. `App.tsx` imports it only behind `COMMONS_TARGET === "private"`; `check-dist.mjs` keeps it off Pages. Tests mock the API (`mockApi.ts`).
-- Never add a skill the user didn't confirm (Yes). The score is labelled an estimate. The sample stays fictional and generic (reserved example contacts); tests use only it. The leak rules in `parts.test.ts` cover every file here.
+- **Everything stays in the browser.** No fetch, XMLHttpRequest, sendBeacon, WebSocket or API client; `parts.test.ts` fails if any appears (top-level files). No AI wording in the public UI. Never commit a real resume, even as a fixture.
+- **`private-ai/` is private build only**: saved AI rewrite jobs on `/api/apps/resume-tailor/` via `src/api/client.ts` (contract: `docs/api-contract.md`); `structure.ts` maps model <-> contract sections. `App.tsx` imports it only behind `COMMONS_TARGET === "private"`; `check-dist.mjs` keeps it off Pages. Tests mock the API.
+- Never add a skill the user didn't confirm (Yes). The score is labelled an estimate. The leak rules in `parts.test.ts` cover every file here.
 
 Test: `npm run check:app -- resume-tailor`. By hand: 390, 768, 1440, 1920px, light and dark.

@@ -22,11 +22,23 @@ import {
 } from "./draft";
 import type { Keyword, PostingAnalysis } from "./extract";
 import type { CoverageItem } from "./match";
-import { HOW_IT_WORKS, IMPORTANCE_LABELS, INTRO, SAMPLE, STATUS, STEPS, TARGET_LABELS } from "./parts";
+import { modelFromAny } from "./fromText";
+import { modelToText, pdfFileName } from "./model";
+import {
+  HOW_IT_WORKS,
+  IMPORTANCE_LABELS,
+  INTRO,
+  SAMPLE,
+  STATUS,
+  STEPS,
+  TARGET_LABELS,
+  TEMPLATE_HELP,
+} from "./parts";
 import { parseResume, type ParsedResume } from "./resume";
 import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
 import { clearResume, loadResume, saveResume } from "./storage";
 import { tailor, type TailorResult } from "./tailor";
+import { BLANK_TEMPLATE, isTemplate, parseTemplate, type ParsedTemplate } from "./template";
 import "./resume-tailor.css";
 
 // Private build only: the saved-jobs screens in ./private-ai/. The condition is a
@@ -65,9 +77,9 @@ function Tag({ importance }: { importance: Keyword["importance"] }) {
   );
 }
 
-function download(name: string, text: string, type: string) {
+function download(name: string, data: string | Blob, type: string) {
   try {
-    const url = URL.createObjectURL(new Blob([text], { type }));
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
     const link = document.createElement("a");
     link.href = url;
     link.download = name;
@@ -78,6 +90,45 @@ function download(name: string, text: string, type: string) {
   } catch {
     // Some browsers (and test environments) cannot make files; nothing to clean up.
   }
+}
+
+/* ------------------------------------------------------- 1. Template status */
+
+function TemplateStatus({ parsed }: { parsed: ParsedTemplate }) {
+  const r = STEPS.resume;
+  const sections = parsed.resume.sections.filter((s) => s.heading).length;
+  const entries = parsed.resume.sections.reduce((n, s) => n + s.entries.length, 0);
+  return (
+    <div className="rt-template">
+      <p className="rt-note">{r.detected(sections, entries)}</p>
+      {parsed.warnings.length > 0 && (
+        <details className="rt-how">
+          <summary className="rt-how__summary">{r.warnings(parsed.warnings.length)}</summary>
+          <ul className="rt-template__warnings">
+            {parsed.warnings.map((w, i) => (
+              <li key={i}>
+                {r.line} <span className="num">{w.line}</span>: {w.message}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function TemplateHelp() {
+  return (
+    <details className="rt-how">
+      <summary className="rt-how__summary">{TEMPLATE_HELP.title}</summary>
+      <p>{TEMPLATE_HELP.lead}</p>
+      <ul className="rt-how__steps">
+        {TEMPLATE_HELP.rules.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 /* -------------------------------------------------------- 3. What ATS wants */
@@ -414,6 +465,11 @@ export default function ResumeTailorApp() {
     [deferredResume, deferredPosting, answers],
   );
   const parsed = useMemo(() => parseResume(deferredResume), [deferredResume]);
+  const template = useMemo(
+    () => (parsed.markdown ? parseTemplate(deferredResume) : null),
+    [parsed.markdown, deferredResume],
+  );
+  const [makingPdf, setMakingPdf] = useState(false);
 
   const hasResume = deferredResume.trim() !== "";
   const hasPosting = deferredPosting.trim() !== "";
@@ -436,6 +492,27 @@ export default function ResumeTailorApp() {
   }, [both, score, missing]);
 
   const draftText = edited ?? result.draft.text;
+  const draftIsTemplate = isTemplate(draftText);
+
+  const onStartTemplate = () => {
+    setResume(BLANK_TEMPLATE);
+    setEdited(null);
+  };
+
+  // pdf-lib loads only now, on the first click: it stays out of the page's main code.
+  const onPdf = async () => {
+    setMakingPdf(true);
+    try {
+      const model = modelFromAny(draftText);
+      const { resumePdfBlob } = await import("./pdf");
+      const blob = await resumePdfBlob(model);
+      download(pdfFileName(model.header.name, result.keywords.title), blob, "application/pdf");
+    } catch {
+      show(STEPS.draft.pdfFailed, "warn");
+    } finally {
+      setMakingPdf(false);
+    }
+  };
 
   const onClear = () => {
     clearResume();
@@ -514,13 +591,23 @@ export default function ResumeTailorApp() {
               />
             </Field>
             <p className="rt-note">{sample ? SAMPLE.resumeNote : storageOk ? r.note : r.noStorage}</p>
+            {template && <TemplateStatus parsed={template} />}
             {!sample && (
               <div className="rt-actions">
+                <Button
+                  variant="secondary"
+                  onClick={onStartTemplate}
+                  disabled={resume.trim() !== ""}
+                  title={resume.trim() !== "" ? r.templateBusy : undefined}
+                >
+                  {r.template}
+                </Button>
                 <Button variant="secondary" onClick={onClear} disabled={!resume}>
                   {r.clear}
                 </Button>
               </div>
             )}
+            <TemplateHelp />
           </Step>
 
           <Step n={2} id="rt-posting" title={p.title}>
@@ -611,7 +698,7 @@ export default function ResumeTailorApp() {
                 </Button>
               </div>
             )}
-            <Field label={d.label}>
+            <Field label={draftIsTemplate ? d.templateLabel : d.label}>
               <textarea
                 className="ui-input rt-textarea rt-textarea--draft"
                 value={draftText}
@@ -624,15 +711,30 @@ export default function ResumeTailorApp() {
               <Button onClick={onCopy}>{d.copy}</Button>
               <Button
                 variant="secondary"
-                onClick={() => download("tailored-resume.txt", draftText, "text/plain")}
+                onClick={() =>
+                  download(
+                    "tailored-resume.txt",
+                    draftIsTemplate ? modelToText(parseTemplate(draftText).resume) : draftText,
+                    "text/plain",
+                  )
+                }
               >
                 {d.txt}
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => download("tailored-resume.md", toMarkdown(draftText), "text/markdown")}
+                onClick={() =>
+                  download(
+                    "tailored-resume.md",
+                    draftIsTemplate ? draftText : toMarkdown(draftText),
+                    "text/markdown",
+                  )
+                }
               >
                 {d.md}
+              </Button>
+              <Button variant="secondary" onClick={() => void onPdf()} disabled={makingPdf}>
+                {makingPdf ? d.making : d.pdf}
               </Button>
             </div>
           </div>

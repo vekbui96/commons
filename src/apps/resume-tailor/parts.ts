@@ -31,12 +31,18 @@ export const SAMPLE = {
 export const STEPS = {
   resume: {
     title: "My resume",
-    label: "Resume, as plain text",
-    hint: "Paste the text of your resume. Plain text works best.",
+    label: "Resume, as plain text or in the template format",
+    hint: "Paste the text of your resume. For a clean PDF at the end, use the template format.",
     note: "Stays in your browser. Nothing is uploaded.",
     clear: "Clear saved resume",
     cleared: "Saved resume cleared.",
     noStorage: "This browser isn't letting the page save, so your resume will be gone when you leave.",
+    template: "Start from template",
+    templateBusy: "Clear the box to start from the template.",
+    detected: (sections: number, entries: number) =>
+      `Template format: ${sections} section${sections === 1 ? "" : "s"}, ${entries} entr${entries === 1 ? "y" : "ies"}.`,
+    warnings: (n: number) => `${n} line${n === 1 ? "" : "s"} to look at`,
+    line: "Line",
   },
   posting: {
     title: "Job description",
@@ -100,10 +106,28 @@ export const STEPS = {
     copyFailed: "Couldn't copy. Select the text and copy it by hand.",
     txt: "Download .txt",
     md: "Download .md",
+    pdf: "Download PDF",
+    making: "Making PDF…",
+    pdfFailed: "Couldn't make the PDF. Try the .txt or .md download.",
+    templateLabel: "Draft, in the template format (you can edit it here)",
     edited: "You've edited the draft. New answers won't change it until you rebuild.",
     rebuild: "Rebuild draft",
     added: "added",
   },
+};
+
+/** "Template format": the rules behind "Start from template". */
+export const TEMPLATE_HELP = {
+  title: "Template format",
+  lead: "Write your resume in this simple format and the draft keeps its structure, all the way to a PDF.",
+  rules: [
+    "A header block between two --- lines: name, headline, location, email, phone and links.",
+    "## Section for each section: Summary, Technical Skills, Professional Experience, and so on.",
+    "### Company | Job title for each role, with its dates in italics on the next line: _Mar 2021 – Present_.",
+    "#### Group to split a role's bullets into groups (optional).",
+    "- A bullet for each achievement, and - **Label:** a, b, c for a skills line.",
+    "Plain paragraphs for free text, like your summary. Keep a blank line between blocks.",
+  ],
 };
 
 export const IMPORTANCE_LABELS: Record<Importance, string> = {
@@ -172,6 +196,7 @@ export function allText(): string[] {
     ...nested(SAMPLE),
     ...nested(HOW_IT_WORKS),
     ...nested(STEPS),
+    ...nested(TEMPLATE_HELP),
     ...Object.values(IMPORTANCE_LABELS),
     ...Object.values(TARGET_LABELS),
   ];

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { ApiError } from "@/api/client";
 import { Button, Field, Input, Select } from "@/ui";
 import { errorMessage, useAiApi } from "./api";
+import { modelFromAny } from "../fromText";
+import { pdfFileName } from "../model";
+import { serializeTemplate } from "../template";
 import { download } from "./download";
 import {
   CAN,
@@ -12,12 +15,12 @@ import {
   jobProgress,
   KIND_LABELS,
   STATE_LABELS,
-  versionMarkdown,
   versionText,
   warningText,
   when,
 } from "./labels";
 import { QuestionCard } from "./QuestionCard";
+import { modelFromSections } from "./structure";
 import type { AnswerInput, Diff, JobDetail as Job, Section, Version } from "./types";
 
 function SectionBody({ section }: { section: Section }) {
@@ -44,6 +47,24 @@ function VersionView({
 }) {
   const text = versionText(version.result.sections);
   const base = fileBase(job, version.n);
+  // The version on the original resume's structure (roles, dates, groups), for the PDF and .md.
+  const mapped = useMemo(
+    () => modelFromSections(version.result.sections, modelFromAny(job.input.resume.text)),
+    [version.result.sections, job.input.resume.text],
+  );
+  const [making, setMaking] = useState(false);
+  const onPdf = async () => {
+    setMaking(true);
+    try {
+      const { resumePdfBlob } = await import("../pdf");
+      const blob = await resumePdfBlob(mapped.resume);
+      download(pdfFileName(mapped.resume.header.name, job.company || job.title), blob, "application/pdf");
+    } catch {
+      onToast("Couldn't make the PDF. Download the .md instead.");
+    } finally {
+      setMaking(false);
+    }
+  };
   const sectionName = (id: string | null) =>
     id ? (version.result.sections.find((s) => s.id === id)?.heading ?? id) : "";
   return (
@@ -64,11 +85,21 @@ function VersionView({
         </Button>
         <Button
           variant="secondary"
-          onClick={() => download(`${base}.md`, versionMarkdown(version.result.sections), "text/markdown")}
+          onClick={() => download(`${base}.md`, serializeTemplate(mapped.resume), "text/markdown")}
         >
           Download .md
         </Button>
+        <Button variant="secondary" onClick={() => void onPdf()} disabled={making}>
+          {making ? "Making PDF…" : "Download PDF"}
+        </Button>
       </div>
+      {mapped.notes.length > 0 && (
+        <ul className="rta-flags rta-muted">
+          {mapped.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
       <div className="rta-doc" aria-label={`Version ${version.n} text`} role="document">
         {version.result.sections.map((s) => (
           <SectionBody key={s.id} section={s} />

@@ -1,8 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ResumeTailorApp from "./App";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "./sample";
+import { SAMPLE_POSTING, SAMPLE_RESUME, SAMPLE_TEMPLATE } from "./sample";
 import { RESUME_KEY } from "./storage";
+
+/** A Blob's text (jsdom's Blob has no .text()). */
+function read(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
 
 function fill(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -193,5 +203,71 @@ describe("Resume tailor", () => {
     expect(groups()).toHaveLength(6);
     expect(groups()[5]?.querySelector("legend")?.textContent).toBe(prompt);
     expect(toggle).toHaveTextContent(`Show ${total - 6} more question${total - 6 === 1 ? "" : "s"}`);
+  });
+
+  it("starts from the blank template, recognises it and explains the format", () => {
+    render(<ResumeTailorApp />);
+    const start = screen.getByRole("button", { name: "Start from template" });
+    fireEvent.click(start);
+    const box = screen.getByLabelText(/Resume, as plain text/) as HTMLTextAreaElement;
+    expect(box.value).toMatch(/^---\nname: Your Name\n/);
+    expect(screen.getByText(/^Template format: 6 sections, 4 entries\.$/)).toBeInTheDocument();
+    // Only when the box is empty: never over someone's resume.
+    expect(start).toBeDisabled();
+    expect(screen.getByText("Template format")).toBeInTheDocument();
+    expect(screen.getByText(/### Company \| Job title for each role/)).toBeInTheDocument();
+  });
+
+  it("lists the lines the template parser couldn't place", () => {
+    render(<ResumeTailorApp />);
+    fill(/Resume, as plain text/, `${SAMPLE_TEMPLATE}\n| a | b |\n`);
+    expect(screen.getByText("1 line to look at")).toBeInTheDocument();
+    expect(screen.getByText(/Tables aren't supported/)).toBeInTheDocument();
+  });
+
+  it("builds a template draft and downloads it as a PDF, without the network", async () => {
+    const blobs: Blob[] = [];
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: vi.fn((b: Blob) => {
+          blobs.push(b);
+          return "blob:resume";
+        }),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    render(<ResumeTailorApp />);
+    fill(/Resume, as plain text/, SAMPLE_TEMPLATE);
+    fill(/Job posting/, SAMPLE_POSTING);
+    const questions = screen.getByRole("region", { name: /Questions for the gaps/ });
+    const k8s = within(questions).getByRole("group", { name: /The posting asks for Kubernetes/ });
+    fireEvent.click(within(k8s).getByRole("radio", { name: "Yes" }));
+    fireEvent.change(screen.getByLabelText("Where, and what did you do?"), {
+      target: { value: "ran the staging cluster on k8s" },
+    });
+    const draft = screen.getByLabelText(/Draft, in the template format/) as HTMLTextAreaElement;
+    expect(draft.value).toContain("#### Platform & APIs");
+    expect(draft.value).toContain("- Ran the staging cluster on Kubernetes.");
+    expect(draft.value).toContain("- **Cloud & DevOps:** Docker, GitHub Actions, CI/CD, Kubernetes");
+
+    fireEvent.click(screen.getByRole("button", { name: "Download .md" }));
+    expect(await read(blobs[0])).toBe(draft.value);
+    fireEvent.click(screen.getByRole("button", { name: "Download .txt" }));
+    expect(await read(blobs[1])).toMatch(/^Jordan Avery\nSoftware Engineer \| Web Platforms & APIs\n/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    await waitFor(() => expect(clicks).toContain("Jordan_Avery_Resume_Senior_Platform_Engineer.pdf"), {
+      timeout: 5000,
+    });
+    const pdf = blobs.at(-1)!;
+    expect(pdf.type).toBe("application/pdf");
+    const head = (await read(pdf)).slice(0, 5);
+    expect(head).toBe("%PDF-");
+    for (const spy of Object.values(network)) expect(spy).not.toHaveBeenCalled();
   });
 });

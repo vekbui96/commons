@@ -8,6 +8,7 @@ import { buildDraft, questionsFor, type Answers, type Draft, type GapQuestion } 
 import { analysePosting, type PostingAnalysis } from "./extract";
 import { matchResume, type Coverage } from "./match";
 import { parseResume } from "./resume";
+import { buildTemplateDraft } from "./tailorModel";
 
 export interface TailorResult {
   version: 1;
@@ -28,7 +29,10 @@ export function tailor(resume: string, posting: string, answers: Answers = {}): 
   const coverage = matchResume(resume, keywords, parsed);
   const questions = questionsFor(coverage.missing, parsed);
   const open = Object.fromEntries(questions.filter((q) => answers[q.id]).map((q) => [q.id, answers[q.id]]));
-  const draft = buildDraft(resume, keywords, questions, open, parsed);
+  // Template markdown: the draft is built on the structured model; plain text line by line.
+  const draft = parsed.markdown
+    ? buildTemplateDraft(resume, keywords, questions, open, parsed)
+    : buildDraft(resume, keywords, questions, open, parsed);
   return {
     version: 1,
     keywords,

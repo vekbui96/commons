@@ -1,7 +1,7 @@
 /** Saves text as a file in the browser. */
-export function download(name: string, text: string, type: string): void {
+export function download(name: string, data: string | Blob, type: string): void {
   try {
-    const url = URL.createObjectURL(new Blob([text], { type }));
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
     const link = document.createElement("a");
     link.href = url;
     link.download = name;

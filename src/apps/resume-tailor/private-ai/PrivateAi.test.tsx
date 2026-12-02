@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { resetReachability, resetSession } from "@/api/client";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "../sample";
+import { SAMPLE_POSTING, SAMPLE_RESUME, SAMPLE_TEMPLATE } from "../sample";
+import { parseTemplate } from "../template";
 import { tailor } from "../tailor";
 import { makeApi } from "./api";
+import { sectionsFromModel } from "./structure";
 import { detail, fact, mockApi, question, status, summary, version } from "./mockApi";
 import PrivateAi from "./PrivateAi";
 import type { AiStatus, JobDetail } from "./types";
@@ -376,6 +378,46 @@ describe("job detail", () => {
     expect(screen.getByText("(Not in your resume)")).toBeInTheDocument();
     expect(screen.getByText("(from My context)")).toBeInTheDocument();
     expect(screen.getByText("1 of 5")).toBeInTheDocument();
+  });
+
+  it("downloads any version as template markdown and as a PDF on the original structure", async () => {
+    const sections = sectionsFromModel(parseTemplate(SAMPLE_TEMPLATE).resume);
+    setup({
+      "GET jobs/j_r": () => ({
+        job: readyJob({
+          versions: [version(1), version(2, { result: { ...version(2).result, sections } })],
+          input: { ...detail().input, resume: { text: SAMPLE_TEMPLATE, roles: [] } },
+        }),
+      }),
+    });
+    const blobs: Blob[] = [];
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: vi.fn((b: Blob) => {
+          blobs.push(b);
+          return "blob:v";
+        }),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    await openJob();
+    fireEvent.click(screen.getByRole("button", { name: "Download .md" }));
+    const md = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blobs[0]);
+    });
+    expect(md).toBe(SAMPLE_TEMPLATE);
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    await waitFor(() => expect(names).toContain("Jordan_Avery_Resume_Example_Widgets.pdf"), {
+      timeout: 5000,
+    });
+    expect(blobs.at(-1)?.type).toBe("application/pdf");
   });
 
   it("makes an older version current and shows a per-section diff", async () => {

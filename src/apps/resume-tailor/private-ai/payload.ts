@@ -5,6 +5,8 @@
 import type { Answers } from "../draft";
 import { parseResume, type ParsedResume } from "../resume";
 import { tailor, type TailorResult } from "../tailor";
+import { parseTemplate } from "../template";
+import { rolesFromModel, sectionsFromModel } from "./structure";
 import { BULLET } from "../terms";
 import type { NewJob, NewQuestion, Role, Section } from "./types";
 
@@ -148,10 +150,18 @@ export function buildNewJob({ resume, posting, result, answers = {}, company, ti
     ...(company?.trim() ? { company: clip(company.trim(), LIMITS.text) } : {}),
     ...(jobTitle ? { title: clip(jobTitle, LIMITS.text) } : {}),
     posting: clip(posting.trim(), LIMITS.posting),
-    resume: { text: clip(resume.trim(), LIMITS.resume), roles: rolesOf(parsed) },
+    resume: {
+      text: clip(resume.trim(), LIMITS.resume),
+      roles: parsed.markdown ? rolesFromModel(parseTemplate(resume).resume, LIMITS.roles) : rolesOf(parsed),
+    },
     keywords: { matched: labels(result.coverage.covered), missing: labels(result.coverage.missing) },
     coverage: { score: result.coverage.score, draftScore: result.draftCoverage.score },
-    draft: { sections: draftSections(result.draft.text) },
+    // Template input: the draft is template markdown, sent as plain lines in model order.
+    draft: {
+      sections: parsed.markdown
+        ? sectionsFromModel(parseTemplate(result.draft.text).resume)
+        : draftSections(result.draft.text),
+    },
     questions,
   };
 }

@@ -58,3 +58,61 @@ What you'll do
 - Run and improve our Kubernetes platform and developer platform
 - Write infrastructure as code for every environment
 - Partner with product teams on reliability and observability`;
+
+/** The same fictional person in the resume template format (tests and the PDF). */
+export const SAMPLE_TEMPLATE = `---
+name: Jordan Avery
+headline: Software Engineer | Web Platforms & APIs
+location: Portland, OR
+email: jordan.avery@example.com
+phone: (555) 010-0142
+links:
+  - example.com/jordan-avery
+---
+
+## Summary
+
+Software engineer with 6 years of experience building web applications and APIs in JavaScript, TypeScript and Python.
+
+## Technical Skills
+
+- **Languages:** JavaScript, TypeScript, Python, SQL
+- **Frameworks & Libraries:** React, Node.js, Flask
+- **Cloud & DevOps:** Docker, GitHub Actions, CI/CD
+- **Testing:** Jest, Unit Testing
+
+## Professional Experience
+
+### Northwind Labs | Software Engineer
+_Mar 2021 – Present_
+
+#### Platform & APIs
+
+- Built REST APIs in Node.js and PostgreSQL serving 2 million requests a day.
+- Moved the team's services to Docker and set up CI/CD with GitHub Actions.
+
+#### Team
+
+- Mentored two junior engineers and led weekly code reviews.
+
+### Bluefin Studio | Junior Developer
+_Jun 2018 – Feb 2021_
+
+- Built React front ends in TypeScript with accessible, responsive layouts.
+- Wrote unit tests with Jest, raising coverage from 40% to 85%.
+
+## Projects
+
+### Trailhead
+
+- A hiking-trip planner in React and Python with a Flask API.
+
+## Education
+
+### Cascade State University | B.S. in Computer Science
+_2018_
+
+## Licenses & Certifications
+
+- Example Cloud Practitioner
+`;

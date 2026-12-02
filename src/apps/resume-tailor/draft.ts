@@ -126,7 +126,10 @@ interface Plan {
 
 /** The skills listed in a Skills line: "Languages: Go, Python" -> ["Go", "Python"]. */
 export function skillsInLine(line: string): string[] {
-  const list = line.replace(BULLET, "").replace(/^[^:,]{1,30}:\s*/, "");
+  const list = line
+    .replace(BULLET, "")
+    .replace(/\*\*/g, "")
+    .replace(/^[^:,]{1,30}:\s*/, "");
   return list
     .split(/\s*[,;|·•]\s*/)
     .map((s) => s.trim())
