@@ -3,6 +3,7 @@
 A static, hand-written map of Ve's home server at `#/apps/home-server`. Internal, public, backend: none. Shown to `tammy` via profiles (not to guests). The live private map is the separate `server-map` app.
 
 - `manifest.ts`: registry entry. `App.tsx`: legend, "On the internet" frame, tunnel link, "Home server" frame with three zone groups, footer.
+- **Kinds, never names.** Parts are generic categories (public websites, apps for friends and customers, small public APIs, private tools, storage, helpers, jobs) in Ve's first-person voice. No project, product, host-product or tool names; `NAMED` in the test blocks the old ones.
 - `parts.ts`: all the words (zones, parts, notes, connections). `home-server.css`: layout only, tokens only.
 
 Rules:
