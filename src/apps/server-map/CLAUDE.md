@@ -1,15 +1,15 @@
 # Live server map
 
-A live, visual map of server-pc's architecture at `#/apps/server-map`. Internal, **private**, backend: `GET /api/apps/server-map/architecture` (schema v1, written by the ops hub every 15 min; see docs/api-contract.md).
+A live map of server-pc at `#/apps/server-map`, laid out like the public `home-server` map (design only, no imports). Internal, **private**, backend: `GET /api/apps/server-map/architecture` (schema v1, the hub's architecture.json, every 15 min; see docs/api-contract.md).
 
-- `map.ts`: schema types, `parseMap` (checks/normalises the body), status symbol+word, staleness, drift count, filters, error sentences. `layout.ts`: dependency-free lane layout (barycenter ordering, column-major wrap, curved edges).
-- `App.tsx` (header, toolbar, filters), `Diagram.tsx` (SVG), `DetailPanel.tsx`, `ListView.tsx`, `useArchitecture.ts` (fetch, 60 s refresh + on focus).
-- `fixture.ts`: sample map for tests only (fake tailnet name; never imported by App.tsx). `server-map.css`: tokens only, SVG paint via CSS variables.
+- `map.ts`: schema types, `parseMap`, staleness, drift count, connections, https-only links, error sentences. `zones.ts`: zone text, `classify` (funnel = Public, serve = My devices only, loopback / data / no route = The server itself, else "Couldn't place" with the reason), sections, state pill, port + bind, routes, checks, "talks to".
+- `sections.ts`: Repos (role, sync with main, live head vs source, deploys to, run by) and Tasks (groups, last result, schedule, acts on), plus "Deployed from" / "Touched by" for host cards.
+- `App.tsx`: freshness + refresh, filter, drift, legend, "On the internet", tunnel, "Home server" (only what runs/listens/is kept; no repos, no tasks except listeners). `ListSections.tsx`: Repos and Tasks below it. `Item.tsx`: one card (pill, port, → talks to; details on tap). `useArchitecture.ts`: 60 s refresh + on focus.
+- `fixture.ts`: sanitized, real-shaped map for tests only (fake tailnet name). `server-map.css`: tokens only.
 
 Rules:
 
-- Status is always colour + symbol + word (`STATUS_META`). Undocumented nodes get a dashed outline. Links: https only (`safeLinks`).
-- Over 30 min old shows the stale banner. A failed refresh keeps the last good map.
-- No real hostnames or data in source: the map comes only from the API.
+- State is symbol + word (`PILL_META`): ok / warn / down / disabled (on purpose) / unknown. A zone is line style + word. Links: https only.
+- Over 30 min old shows the stale banner. A failed refresh keeps the last good map. Zones come from the data, never from names. No real hostnames or data in source.
 
-Test: `npm run check:app -- server-map`. By hand: 390px and 1440 @1.25, light/dark, against the fixture (intercept the endpoint in Playwright).
+Test: `npm run check:app -- server-map`. By hand: 390, 1440 @1.25 and 1920, light/dark, against a mocked endpoint in Playwright.

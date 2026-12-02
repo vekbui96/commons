@@ -5,15 +5,13 @@ import {
   STALE_AFTER_MS,
   connectionsOf,
   describeMapError,
-  filterMap,
   formatAge,
+  groupsOf,
   isStale,
   parseMap,
   safeLinks,
-  statusMeta,
   undocumentedCount,
 } from "./map";
-import { columnsFor, computeLayout, fitText, laneOrder } from "./layout";
 
 const map = parseMap(sampleMap);
 const T0 = Date.parse(FIXTURE_GENERATED_AT);
@@ -52,17 +50,6 @@ describe("parseMap", () => {
   );
 });
 
-describe("status", () => {
-  it("gives every status a symbol and a word (never colour alone)", () => {
-    expect(statusMeta("ok")).toEqual({ symbol: "✓", word: "OK" });
-    expect(statusMeta("warn")).toEqual({ symbol: "!", word: "Warning" });
-    expect(statusMeta("bad")).toEqual({ symbol: "✕", word: "Failing" });
-    expect(statusMeta("unknown")).toEqual({ symbol: "?", word: "Unknown" });
-    const symbols = new Set(["ok", "warn", "bad", "unknown"].map((s) => statusMeta(s as "ok").symbol));
-    expect(symbols.size).toBe(4);
-  });
-});
-
 describe("freshness", () => {
   it("is stale only past 30 minutes", () => {
     expect(isStale(FIXTURE_GENERATED_AT, T0 + STALE_AFTER_MS)).toBe(false);
@@ -81,8 +68,8 @@ describe("freshness", () => {
 
 describe("drift", () => {
   it("counts undocumented nodes once plus node-less drift messages", () => {
-    // disk-report (documented: false and named by drift) + one message without a node.
-    expect(undocumentedCount(map)).toBe(2);
+    // commons-api-backup (undocumented and named by drift), mault (drift) + one message without a node.
+    expect(undocumentedCount(map)).toBe(3);
     expect(undocumentedCount({ ...map, drift: [] })).toBe(1);
     expect(
       undocumentedCount({ ...map, drift: [], nodes: map.nodes.map((n) => ({ ...n, documented: true })) }),
@@ -91,24 +78,18 @@ describe("drift", () => {
 });
 
 describe("filters and connections", () => {
-  it("filters by project and kind and drops edges that lose an end", () => {
-    const cardlens = filterMap(map, { group: "cardlens", kind: "" });
-    expect(cardlens.nodes.every((n) => n.group === "cardlens")).toBe(true);
-    expect(cardlens.edges.every((e) => cardlens.nodes.some((n) => n.id === e.from))).toBe(true);
-    expect(filterMap(map, { group: "", kind: "task" }).nodes.map((n) => n.kind)).toEqual([
-      "task",
-      "task",
-      "task",
-      "task",
-    ]);
+  it("lists projects once, sorted", () => {
+    expect(groupsOf(map)).toEqual(["cardlens", "commons", "hub", "portfolio"]);
   });
 
   it("lists connections in both directions", () => {
     const conns = connectionsOf(map, "svc:cardlens");
-    expect(conns.filter((c) => c.direction === "in").map((c) => c.node.id)).toEqual(["edge:funnel-8443"]);
+    expect(conns.filter((c) => c.direction === "in").map((c) => c.node.id)).toEqual(["edge:8443"]);
     expect(conns.filter((c) => c.direction === "out").map((c) => c.node.id)).toEqual([
       "svc:recognition",
-      "data:cardlens",
+      "svc:mault",
+      "data:collection.json",
+      "repo:cardlens-live",
     ]);
   });
 
@@ -134,60 +115,5 @@ describe("errors", () => {
     expect(describeMapError(new ApiError(403, "not_owner", "x"))).toMatch(/someone other/);
     expect(describeMapError(new ApiError(401, "identity_required", "x"))).toMatch(/No Tailscale identity/);
     expect(describeMapError(new TypeError("Failed to fetch"))).toMatch(/couldn't be loaded/);
-  });
-});
-
-describe("layout", () => {
-  it("maps layers to lanes in order, skipping empty ones", () => {
-    const lanes = laneOrder(map.layers, map.nodes, map.edges);
-    expect(lanes.map((l) => l.layer)).toEqual(["internet", "edge", "tailnet", "host", "data"]);
-    expect(lanes.flatMap((l) => l.nodes)).toHaveLength(map.nodes.length);
-    const onlyHost = laneOrder(
-      map.layers,
-      map.nodes.filter((n) => n.layer === "host"),
-      [],
-    );
-    expect(onlyHost.map((l) => l.layer)).toEqual(["host"]);
-  });
-
-  it("orders a lane towards its neighbours", () => {
-    // funnel-443 links to the portfolio site and API, funnel-8443 to CardLens:
-    // their order in the edge lane follows the order of what they connect to.
-    const lanes = laneOrder(map.layers, map.nodes, map.edges);
-    const internet = lanes[0]!.nodes.map((n) => n.id);
-    const edge = lanes[1]!.nodes.map((n) => n.id);
-    const before = (list: string[], a: string, b: string) => list.indexOf(a) < list.indexOf(b);
-    expect(before(edge, "edge:funnel-443", "edge:funnel-8443")).toBe(
-      before(internet, "site:portfolio", "site:cardlens"),
-    );
-  });
-
-  it("fits the width: two columns on a phone, more on desktop, no overlap", () => {
-    expect(columnsFor(358)).toBe(2);
-    expect(columnsFor(1000)).toBeGreaterThanOrEqual(5);
-    for (const width of [358, 760, 1100]) {
-      const layout = computeLayout(map.layers, map.nodes, map.edges, width);
-      expect(layout.nodes).toHaveLength(map.nodes.length);
-      expect(layout.edges).toHaveLength(map.edges.length);
-      for (const a of layout.nodes) {
-        expect(a.x).toBeGreaterThanOrEqual(0);
-        expect(a.x + a.w).toBeLessThanOrEqual(width);
-        for (const b of layout.nodes) {
-          if (a === b) continue;
-          const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-          expect(apart, `${a.node.id} overlaps ${b.node.id} at ${width}px`).toBe(true);
-        }
-      }
-      // Lanes go top to bottom in layer order.
-      const ys = layout.lanes.map((l) => l.y);
-      expect([...ys].sort((p, q) => p - q)).toEqual(ys);
-    }
-  });
-
-  it("shortens long names to fit a box", () => {
-    expect(fitText("cardlens", 160)).toBe("cardlens");
-    const cut = fitText("innovation-loop-cardlens-deploy", 160);
-    expect(cut.endsWith("…")).toBe(true);
-    expect(cut.length).toBeLessThan(20);
   });
 });

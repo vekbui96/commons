@@ -34,65 +34,175 @@ function freshMap(minutesOld = 4) {
 }
 
 describe("server map", () => {
-  it("draws the diagram with status words, the drift badge and the failed source", async () => {
+  it("lays the live map out like the public one: legend, internet row, tunnel, zones", async () => {
     respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
     render(<ServerMapApp />);
-    const diagram = await screen.findByTestId("sm-diagram");
-    expect(within(diagram).getByRole("button", { name: "commons-api, service, OK" })).toBeInTheDocument();
-    expect(
-      within(diagram).getByRole("button", { name: /innovation-loop-watch, task, Failing/ }),
-    ).toBeInTheDocument();
-    expect(
-      within(diagram).getByRole("button", { name: "disk-report, task, Unknown, undocumented" }),
-    ).toHaveClass("is-undocumented");
+    const legend = await screen.findByLabelText("Zones");
+    for (const zone of ["Public front doors", "My devices only", "The server itself"]) {
+      expect(within(legend).getByText(zone)).toBeInTheDocument();
+    }
+    const web = screen.getByRole("region", { name: /On the internet/ });
+    expect(within(web).getByRole("button", { name: /CardLens web app/ })).toBeInTheDocument();
+    expect(screen.getByText(/Secure tunnel \(Tailscale Funnel\) · 3 public routes/)).toBeInTheDocument();
+
+    const pub = screen.getByRole("region", { name: /^Public front doors/ });
+    expect(within(pub).getByRole("button", { name: /CardLens API OK/ })).toBeInTheDocument();
+    expect(within(pub).getByText("127.0.0.1:8787")).toBeInTheDocument();
+    expect(within(pub).getByText("127.0.0.1:8080")).toBeInTheDocument();
+    const priv = screen.getByRole("region", { name: /^My devices only/ });
+    expect(within(priv).getByRole("button", { name: /Commons API OK/ })).toBeInTheDocument();
+    expect(within(priv).getByText("Serve :8445")).toBeInTheDocument();
+    const inside = screen.getByRole("region", { name: /^The server itself/ });
+    expect(within(inside).getByRole("button", { name: /ollama Disabled/ })).toBeInTheDocument();
+    expect(within(inside).getByRole("button", { name: /Card recognition OK/ })).toBeInTheDocument();
+    expect(within(inside).getByRole("button", { name: /Mault \(Docker\) Warning/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("sm-unplaced")).toBeNull();
+
     expect(screen.getByText("4 min ago")).toBeInTheDocument();
     expect(screen.queryByTestId("sm-stale")).toBeNull();
-    expect(screen.getByTestId("sm-drift-badge")).toHaveTextContent("2 undocumented");
+    expect(screen.getByTestId("sm-drift-badge")).toHaveTextContent("3 drift");
     expect(screen.getByTestId("sm-sources")).toHaveTextContent("tailscale (timed out)");
   });
 
-  it("opens a node's details, highlights its edges and jumps to a neighbour", async () => {
-    respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
-    const user = userEvent.setup();
-    const { container } = render(<ServerMapApp />);
-    await user.click(await screen.findByRole("button", { name: "cardlens, service, OK" }));
-    const panel = screen.getByTestId("sm-panel");
-    expect(within(panel).getByRole("heading", { name: "cardlens" })).toBeInTheDocument();
-    expect(within(panel).getByText("8787 (loopback)")).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: /Repo/ })).toHaveAttribute(
-      "href",
-      "https://github.com/vekbui96/cardlens",
-    );
-    expect(container.querySelectorAll(".sm-edge.is-hot")).toHaveLength(3);
-
-    await user.click(within(panel).getByRole("button", { name: /recognition/ }));
-    expect(
-      within(screen.getByTestId("sm-panel")).getByRole("heading", { name: "recognition" }),
-    ).toBeInTheDocument();
-
-    await user.keyboard("{Escape}");
-    expect(screen.queryByTestId("sm-panel")).toBeNull();
-  });
-
-  it("drops non-https links from the panel", async () => {
+  it("shows talks-to links, expands details on tap and jumps to a neighbour", async () => {
     respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
     const user = userEvent.setup();
     render(<ServerMapApp />);
-    await user.click(await screen.findByRole("button", { name: "Hub state, data, OK" }));
-    expect(within(screen.getByTestId("sm-panel")).queryByRole("link")).toBeNull();
+    const toggle = await screen.findByRole("button", { name: /CardLens API OK/ });
+    const item = toggle.closest("li")!;
+    expect(
+      within(item as HTMLElement).getByText(/Card recognition, Mault \(Docker\), CardLens collection/),
+    ).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const more = within(item as HTMLElement);
+    expect(more.getByText(/Why here:/).parentElement).toHaveTextContent(
+      "The Funnel route CardLens API (Funnel) / forwards to it.",
+    );
+    expect(more.getByRole("list", { name: "Hub checks" })).toHaveTextContent("port:8787 ok");
+    expect(more.getByRole("link", { name: /GitHub/ })).toHaveAttribute(
+      "href",
+      "https://github.com/example/cardlens",
+    );
+
+    await user.click(more.getByRole("button", { name: /card recognition → Card recognition/ }));
+    const target = screen.getByRole("button", { name: /^Card recognition OK/ });
+    expect(target).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("lists drift items and the same nodes as a list", async () => {
+  it("keeps repos and tasks out of the host box, in their own sections", async () => {
+    respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
+    render(<ServerMapApp />);
+    const host = await screen.findByRole("region", { name: /^Home server/ });
+    expect(within(host).queryByRole("button", { name: /^cardlens-live/ })).toBeNull();
+    expect(within(host).queryByRole("button", { name: /^CardLens local backup/ })).toBeNull();
+    // A task that listens behind a serve route still shows where it is reached.
+    expect(within(host).getByRole("button", { name: /^Ops center buttons OK/ })).toBeInTheDocument();
+
+    const repos = screen.getByTestId("sm-repos");
+    const behind = within(repos).getByRole("button", { name: /^solid-website 7 commits behind/ });
+    expect(within(behind.closest("li")!).getByText("Uncommitted changes")).toBeInTheDocument();
+    const live = within(repos)
+      .getByRole("button", { name: /^cardlens-live In sync/ })
+      .closest("li")!;
+    expect(within(live).getByText("Live copy")).toBeInTheDocument();
+    expect(within(live).getByRole("list", { name: "Run by" })).toHaveTextContent("CardLens API");
+    const own = within(repos)
+      .getByRole("button", { name: /^recognition \(live\)/ })
+      .closest("li")!;
+    expect(within(own).getByText("Its own live directory")).toBeInTheDocument();
+    expect(
+      within(repos).getByRole("button", { name: /^commons-api \(live\) Deployed copy/ }),
+    ).toBeInTheDocument();
+
+    const tasks = screen.getByTestId("sm-tasks");
+    for (const group of ["Backups", "Ops hub", "Innovation loops", "AI runner", "Other"]) {
+      expect(within(tasks).getByRole("heading", { name: new RegExp(`^${group}`) })).toBeInTheDocument();
+    }
+    const backup = within(tasks)
+      .getByRole("button", { name: /^CardLens local backup Last run OK/ })
+      .closest("li")!;
+    expect(within(backup).getByText("Daily 02:00 + boot")).toBeInTheDocument();
+    expect(within(backup).getByText("ServiceAccount")).toBeInTheDocument();
+    expect(within(backup).getByRole("list", { name: "Acts on" })).toHaveTextContent("CardLens collection");
+    expect(
+      within(tasks).getByRole("button", { name: /^Palworld server Disabled on purpose/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(tasks).getByRole("button", { name: /^Ops-hub loop Disabled on purpose/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(tasks).getByRole("button", { name: /^Loop approval watcher Last run failed/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("links service cards to their repo and the tasks that touch them", async () => {
+    respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
+    const user = userEvent.setup();
+    render(<ServerMapApp />);
+    const toggle = await screen.findByRole("button", { name: /^CardLens API OK/ });
+    const card = toggle.closest("li")!;
+    expect(within(card).getByText("Deployed from cardlens")).toBeInTheDocument();
+    await user.click(toggle);
+    expect(within(card).getByRole("list", { name: "Touched by" })).toHaveTextContent(
+      "CardLens loop deploy (elevated)",
+    );
+    await user.click(within(within(card).getByRole("list", { name: "Deployed from" })).getByRole("button"));
+    expect(screen.getByRole("button", { name: /^cardlens In sync/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("drops non-https links from the details", async () => {
+    respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
+    const user = userEvent.setup();
+    render(<ServerMapApp />);
+    const toggle = await screen.findByRole("button", { name: /^Commons database OK/ });
+    await user.click(toggle);
+    expect(within(toggle.closest("li") as HTMLElement).queryByRole("link")).toBeNull();
+  });
+
+  it("lists drift items and jumps to the node", async () => {
     respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
     const user = userEvent.setup();
     render(<ServerMapApp />);
     await user.click(await screen.findByTestId("sm-drift-badge"));
-    expect(screen.getByText("Scheduled task disk-report is not in CLAUDE.md.")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Scheduled task commons-api-backup is not in the registry" }),
+    );
+    expect(screen.getByRole("button", { name: /^commons-api-backup Last run OK/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
 
-    await user.click(screen.getByRole("button", { name: "List" }));
-    const list = screen.getByTestId("sm-list");
-    expect(within(list).getByRole("heading", { name: /Host/ })).toBeInTheDocument();
-    expect(within(list).getAllByRole("button")).toHaveLength(sampleMap.nodes.length);
+  it("filters by project", async () => {
+    respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
+    const user = userEvent.setup();
+    render(<ServerMapApp />);
+    await user.selectOptions(await screen.findByLabelText("Project"), "hub");
+    expect(screen.queryByRole("button", { name: /^CardLens API/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Ops center buttons OK/ })).toBeInTheDocument();
+  });
+
+  it("keeps the last good map when a refresh fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetch = respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
+    render(<ServerMapApp />);
+    await screen.findByRole("button", { name: /CardLens API OK/ });
+    fetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === URL_MAP
+          ? new Response(JSON.stringify({ error: "map_not_ready" }), { status: 503 })
+          : new Response(JSON.stringify(health), { status: 200 }),
+      ),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(await screen.findByTestId("sm-failed")).toHaveTextContent("The last refresh failed");
+    expect(screen.getByRole("button", { name: /CardLens API OK/ })).toBeInTheDocument();
   });
 
   it("warns when the map is over 30 minutes old", async () => {
@@ -137,7 +247,7 @@ describe("server map", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetch = respond({ "/api/health": [200, health], [URL_MAP]: [200, freshMap()] });
     render(<ServerMapApp />);
-    await screen.findByTestId("sm-diagram");
+    await screen.findByRole("button", { name: /CardLens API OK/ });
     const calls = () => fetch.mock.calls.filter(([url]) => url === URL_MAP).length;
     expect(calls()).toBe(1);
     await act(() => vi.advanceTimersByTimeAsync(60_000));

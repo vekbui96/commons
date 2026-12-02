@@ -5,7 +5,6 @@
 import { ApiError } from "@/api/client";
 
 export type NodeStatus = "ok" | "warn" | "bad" | "unknown";
-export type NodeKind = "internet" | "site" | "edge" | "service" | "task" | "repo" | "data";
 
 export interface MapLink {
   label: string;
@@ -152,31 +151,6 @@ export function parseMap(raw: unknown): ArchitectureMap {
   };
 }
 
-/* ---------- Status: a colour, a symbol and a word, never colour alone ---------- */
-
-export interface StatusMeta {
-  symbol: string;
-  word: string;
-}
-
-export const STATUS_META: Record<NodeStatus, StatusMeta> = {
-  ok: { symbol: "✓", word: "OK" },
-  warn: { symbol: "!", word: "Warning" },
-  bad: { symbol: "✕", word: "Failing" },
-  unknown: { symbol: "?", word: "Unknown" },
-};
-
-export function statusMeta(status: NodeStatus): StatusMeta {
-  return STATUS_META[status] ?? STATUS_META.unknown;
-}
-
-/** Counts per status, for the summary line. */
-export function statusCounts(nodes: readonly MapNode[]): Record<NodeStatus, number> {
-  const counts: Record<NodeStatus, number> = { ok: 0, warn: 0, bad: 0, unknown: 0 };
-  for (const n of nodes) counts[n.status] += 1;
-  return counts;
-}
-
 /* ---------- Freshness ---------- */
 
 /** Older than this, the map shows a stale warning (the hub writes it every 15 min). */
@@ -200,7 +174,7 @@ export function formatAge(ms: number): string {
   return `${Math.floor(hours / 24)} days ago`;
 }
 
-/* ---------- Drift, filters, connections ---------- */
+/* ---------- Drift, projects, connections ---------- */
 
 /** Every node not in the docs, plus drift messages that name no node. */
 export function undocumentedCount(map: ArchitectureMap): number {
@@ -209,28 +183,10 @@ export function undocumentedCount(map: ArchitectureMap): number {
   return ids.size + map.drift.filter((d) => !d.nodeId).length;
 }
 
-export interface MapFilter {
-  group: string;
-  kind: string;
-}
-
 export const ALL = "";
-
-export function filterMap(map: ArchitectureMap, filter: MapFilter): { nodes: MapNode[]; edges: MapEdge[] } {
-  const nodes = map.nodes.filter(
-    (n) =>
-      (filter.group === ALL || n.group === filter.group) && (filter.kind === ALL || n.kind === filter.kind),
-  );
-  const ids = new Set(nodes.map((n) => n.id));
-  return { nodes, edges: map.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
-}
 
 export function groupsOf(map: ArchitectureMap): string[] {
   return [...new Set(map.nodes.flatMap((n) => (n.group ? [n.group] : [])))].sort();
-}
-
-export function kindsOf(map: ArchitectureMap): string[] {
-  return [...new Set(map.nodes.map((n) => n.kind))].sort();
 }
 
 export interface Connection {
@@ -263,10 +219,6 @@ export function safeLinks(links: readonly MapLink[]): MapLink[] {
       return false;
     }
   });
-}
-
-export function layerLabel(layer: string): string {
-  return layer.charAt(0).toUpperCase() + layer.slice(1);
 }
 
 /* ---------- Errors ---------- */
