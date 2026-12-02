@@ -126,9 +126,6 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
       </main>
 
       <footer className="home__footer">
-        <a href="https://github.com/vekbui96/commons" target="_blank" rel="noopener noreferrer">
-          Source on GitHub
-        </a>
         <ThemeToggle />
       </footer>
     </div>

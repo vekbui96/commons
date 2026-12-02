@@ -98,6 +98,13 @@ describe("homepage", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
+  it("has no link to the source repo", () => {
+    renderAt("/", { profile: "tammy" });
+    expect(screen.queryByText(/Source on GitHub/)).not.toBeInTheDocument();
+    for (const link of screen.queryAllByRole("link"))
+      expect(link.getAttribute("href") ?? "").not.toMatch(/github\.com/);
+  });
+
   it("selects the Public tab by default and shows a guest only Portfolio", () => {
     renderAt("/");
     expect(screen.getAllByRole("tab")).toHaveLength(1);

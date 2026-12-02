@@ -308,21 +308,11 @@ button.site-avatar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-4);
   padding-block: var(--space-12) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
   font-size: var(--text-sm);
   color: var(--text-muted);
-}
-
-.home__footer a {
-  color: var(--text-muted);
-}
-
-@media (hover: hover) {
-  .home__footer a:hover {
-    color: var(--accent);
-  }
 }
 
 @media (min-width: 48rem) {
