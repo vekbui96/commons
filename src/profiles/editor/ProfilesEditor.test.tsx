@@ -122,7 +122,7 @@ describe("profiles editor", () => {
       .getAllByRole("checkbox", { name: /./ })
       .filter((b) => b.getAttribute("role") !== "switch");
     const offered = boxes.map((b) => b.closest("label")!.querySelector(".pe-check__name")!.textContent);
-    expect(offered).toEqual(["CardLens", "Portfolio", "Units"]);
+    expect(offered).toEqual(["CardLens", "Portfolio", "Server map", "Units"]);
     expect(within(screen.getByTestId("pe-effective")).getByText("Portfolio")).toBeInTheDocument();
     await user.click(within(form).getByRole("checkbox", { name: /Units/ }));
     await user.click(within(form).getByRole("switch", { name: /Includes guest apps/ }));

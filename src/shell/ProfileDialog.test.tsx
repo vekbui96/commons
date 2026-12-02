@@ -60,7 +60,7 @@ describe("profile dialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const avatar = screen.getByRole("button", { name: "Tammy" });
     expect(avatar).toHaveFocus();
-    expect(appNames()).toHaveLength(3);
+    expect(appNames()).toHaveLength(4);
     expect(localStorage.getItem(PROFILE_STORAGE_KEY)).toBe("tammy");
   });
 
@@ -85,7 +85,7 @@ describe("profile dialog", () => {
   it("shows 'Browsing as' for an active profile, and switching to guest works", async () => {
     localStorage.setItem(PROFILE_STORAGE_KEY, "tammy");
     renderHome();
-    expect(appNames()).toHaveLength(3);
+    expect(appNames()).toHaveLength(4);
     await userEvent.click(screen.getByRole("button", { name: "Tammy" }));
 
     expect(dialog()).toHaveAccessibleName("Browsing as Tammy");

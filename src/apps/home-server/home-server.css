@@ -1,0 +1,223 @@
+/* Server map (home-server): layout only, tokens only. A zone is always a line
+   style + a word (solid "Public", dashed "VPN only", dotted "Inside only"),
+   never colour alone. */
+
+.hs {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* ---------- Legend ---------- */
+.hs-legend {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.hs-legend__item {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+
+.hs-legend dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.hs-legend dd {
+  margin: 0;
+  padding-left: calc(var(--space-8) + var(--space-2));
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.hs-legend__mark {
+  flex: none;
+  width: var(--space-8);
+  border-top: 3px solid var(--zone-line);
+}
+
+/* ---------- Zone styles ---------- */
+[data-zone="public"] {
+  --zone-line: var(--accent);
+  --zone-style: solid;
+}
+[data-zone="private"] {
+  --zone-line: var(--text-muted);
+  --zone-style: dashed;
+}
+[data-zone="inside"] {
+  --zone-line: var(--line-strong);
+  --zone-style: dotted;
+}
+
+.hs-legend__item .hs-legend__mark {
+  border-top-style: var(--zone-style);
+}
+
+.hs-tag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 2px var(--zone-style) var(--zone-line);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* ---------- Frames (internet, home server) ---------- */
+.hs-frame {
+  padding: var(--space-5) var(--space-4);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.hs-frame--server {
+  border-width: 2px;
+}
+
+.hs-frame__title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+
+.hs-frame--server .hs-frame__title {
+  margin-bottom: var(--space-2);
+}
+
+.hs-frame__note {
+  margin: 0 0 var(--space-6);
+  color: var(--text-muted);
+}
+
+/* ---------- The tunnel between the frames ---------- */
+.hs-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--space-16);
+  margin: calc(var(--space-6) * -1) 0;
+}
+
+/* A vertical line from frame to frame, behind the label. */
+.hs-link::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 2px solid var(--accent);
+}
+
+.hs-link__label {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Groups and parts ---------- */
+.hs-groups {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.hs-group__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
+}
+
+.hs-parts {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hs-part {
+  padding-left: var(--space-3);
+  border-left: 3px var(--zone-style) var(--zone-line);
+}
+
+.hs-part__name {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.hs-part__note {
+  margin: 0;
+}
+
+.hs-part__reaches {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.hs-items {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+
+.hs-items strong {
+  font-weight: var(--weight-semibold);
+}
+
+.hs-footer {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 48rem) {
+  .hs-legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .hs-legend dd {
+    padding-left: 0;
+  }
+  .hs-frame {
+    padding: var(--space-6);
+  }
+  .hs-parts--web {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+@media (min-width: 64rem) {
+  .hs-parts--web {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hs-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+@media (forced-colors: active) {
+  .hs-part,
+  .hs-tag,
+  .hs-legend__mark,
+  .hs-link::before {
+    border-color: CanvasText;
+  }
+}

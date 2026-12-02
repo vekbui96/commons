@@ -44,12 +44,13 @@ describe("the bundled profiles.json", () => {
     expect(unknownAppIds(parseProfiles(bundled), publicIds)).toEqual([]);
   });
 
-  it("gives guests Portfolio and Tammy Portfolio, Units and CardLens", () => {
+  it("gives guests Portfolio and Tammy Portfolio, Units, CardLens and Server map", () => {
     const parsed = loadProfiles();
     const ids = registry.map((app) => app.manifest.id);
     expect([...enabledAppIds(parsed, undefined, ids)]).toEqual(["portfolio"]);
     expect([...enabledAppIds(parsed, findProfile(parsed, "tammy"), ids)].sort()).toEqual([
       "cardlens",
+      "home-server",
       "portfolio",
       "units",
     ]);

@@ -1,4 +1,4 @@
-# Server map
+# Live server map
 
 A live, visual map of server-pc's architecture at `#/apps/server-map`. Internal, **private**, backend: `GET /api/apps/server-map/architecture` (schema v1, written by the ops hub every 15 min; see docs/api-contract.md).
 

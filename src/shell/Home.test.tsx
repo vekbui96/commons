@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -109,7 +109,7 @@ describe("homepage", () => {
     expect(items[0]).toHaveTextContent("Portfolio");
   });
 
-  it("shows Tammy Portfolio, Units and CardLens", () => {
+  it("shows Tammy Portfolio, Units, CardLens and Server map", () => {
     renderAt("/", { profile: "tammy" });
     expect(screen.getByRole("button", { name: "Tammy" })).toBeInTheDocument();
     const list = within(screen.getByRole("tabpanel", { name: "Public" })).getByRole("list", {
@@ -118,8 +118,8 @@ describe("homepage", () => {
     const names = within(list)
       .getAllByRole("listitem")
       .map((item) => item.textContent);
-    expect(names).toHaveLength(3);
-    for (const name of ["CardLens", "Portfolio", "Units"])
+    expect(names).toHaveLength(4);
+    for (const name of ["CardLens", "Portfolio", "Units", "Server map"])
       expect(names.some((text) => text?.includes(name))).toBe(true);
   });
 
