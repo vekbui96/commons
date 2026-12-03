@@ -8,6 +8,8 @@ import {
   appApiUrl,
   checkReachable,
   getHealth,
+  getLoopsView,
+  ApiError,
   hasApi,
   normaliseBase,
   resetReachability,
@@ -147,5 +149,28 @@ describe("session and writes", () => {
       vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "not_owner" }), { status: 403 })),
     );
     await expect(getSession("")).rejects.toMatchObject({ name: "ApiError", status: 403, code: "not_owner" });
+  });
+});
+
+describe("getLoopsView", () => {
+  const base = "https://api.example";
+  const answer = (status: number, body: unknown) =>
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+
+  it("returns the view, or missing when the hub hasn't written it", async () => {
+    answer(200, { schema: 1, generatedAt: "2026-12-02T22:00:00Z", stale: false });
+    await expect(getLoopsView(base)).resolves.toEqual({
+      missing: false,
+      body: { schema: 1, generatedAt: "2026-12-02T22:00:00Z", stale: false },
+    });
+    answer(200, { schema: 1, missing: true });
+    await expect(getLoopsView(base)).resolves.toEqual({ missing: true });
+  });
+
+  it("throws the API's error codes for 503 and 502", async () => {
+    answer(503, { ok: false, error: "view_not_ready" });
+    await expect(getLoopsView(base)).rejects.toMatchObject({ status: 503, code: "view_not_ready" });
+    answer(502, { ok: false, error: "view_invalid" });
+    await expect(getLoopsView(base)).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -1,0 +1,666 @@
+/* Loops & queue: layout only, tokens only. One level of surface: loop cards
+   and job items are the only bordered boxes; sections and queue columns are
+   plain headings with a rule. Every state is a mark + a word, never colour
+   alone. The one moving thing is the active step's ring. */
+
+.lq {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.lq p {
+  margin: 0;
+}
+
+.lq a {
+  color: var(--text);
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+  .lq a:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+}
+
+.lq-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Header ---------- */
+.lq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-muted);
+}
+
+.lq-head__refresh {
+  margin-inline-start: auto;
+}
+
+.lq-budget,
+.lq-state,
+.lq-outcome,
+.lq-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+.lq-budget__detail {
+  font-weight: var(--weight-regular);
+}
+
+[data-tone="ok"] {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+[data-tone="warn"] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+[data-tone="bad"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+[data-tone="muted"] {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.lq-tag {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  vertical-align: middle;
+}
+.lq-tag.is-bad {
+  border-color: currentColor;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lq-tag[data-mode="live"] {
+  border-color: currentColor;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.lq-tag[data-mode="shadow"] {
+  border-style: dashed;
+}
+
+.lq-banner,
+.lq-shadow,
+.lq-needs {
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--text);
+}
+
+.lq-needs {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.lq-shadow {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.lq-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.lq-empty p {
+  color: var(--text-muted);
+}
+
+/* ---------- Sections ---------- */
+.lq-section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.lq-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--hairline) solid var(--line);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+/* ---------- Now: loop cards ---------- */
+.lq-loops {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lq-loop {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  container-type: inline-size;
+}
+
+.lq-loop[data-state="running"] {
+  border-color: var(--line-strong);
+}
+
+.lq-loop[data-state="disabled"] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.lq-loop__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.lq-loop__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  text-transform: capitalize;
+}
+
+.lq-loop__repo {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lq-state {
+  align-self: center;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.lq-state[data-state="running"] {
+  border-color: currentColor;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lq-state[data-state="disabled"] {
+  border-style: dashed;
+}
+
+.lq-state__mark {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: var(--hairline) solid currentColor;
+  border-radius: var(--radius-full);
+}
+.lq-state[data-state="running"] .lq-state__mark {
+  background: currentColor;
+}
+
+.lq-loop__idle {
+  color: var(--text-muted);
+}
+
+.lq-run {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lq-run__issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+.lq-run__status {
+  color: var(--text-muted);
+}
+.lq-run__status strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Step tracker: dots on a line; labels under each when the card is wide
+   enough, otherwise only the status line names the step. */
+.lq-steps {
+  --dot: 0.875rem;
+  display: grid;
+  grid-template-columns: repeat(var(--lq-steps, 10), minmax(0, 1fr));
+  margin: 0;
+  padding: var(--space-1) 0 0;
+  list-style: none;
+}
+
+.lq-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The line from the previous dot to this one. */
+.lq-step + .lq-step::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot) / 2 - 1px);
+  right: calc(50% + var(--dot) / 2 + 2px);
+  left: calc(-50% + var(--dot) / 2 + 2px);
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--line);
+}
+.lq-step[data-state="done"]::before,
+.lq-step[data-state="active"]::before,
+.lq-step[data-state="failed"]::before {
+  background: var(--accent);
+}
+
+.lq-step__dot {
+  position: relative;
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+}
+.lq-step[data-state="done"] .lq-step__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.lq-step[data-state="skipped"] .lq-step__dot {
+  border-style: dashed;
+}
+.lq-step[data-state="failed"] .lq-step__dot {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.lq-step[data-state="active"] .lq-step__dot {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+.lq-step[data-state="active"] .lq-step__dot::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.lq-step[data-state="active"] .lq-step__dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  animation: lq-ring 2.4s var(--ease) infinite;
+}
+
+@keyframes lq-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-step[data-state="active"] .lq-step__dot::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.lq-step__label {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lq-step[data-state="active"] .lq-step__label,
+.lq-step[data-state="failed"] .lq-step__label {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+@container (max-width: 36rem) {
+  .lq-step__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.lq-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+}
+.lq-facts > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.lq-facts dt {
+  color: var(--text-muted);
+}
+.lq-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+@container (min-width: 52rem) {
+  .lq-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lq-alerts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-alert {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: baseline;
+}
+.lq-alert__mark {
+  color: var(--warn);
+  font-weight: var(--weight-semibold);
+}
+.lq-alert[data-level="bad"] .lq-alert__mark {
+  color: var(--danger);
+}
+
+/* ---------- Queue board ---------- */
+.lq-board {
+  display: grid;
+  gap: var(--space-6) var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .lq-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .lq-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.lq-col {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.lq-col__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--line);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+.lq-col__title .num {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.lq-col[data-col="running"] .lq-col__title {
+  border-bottom-color: var(--accent);
+}
+.lq-col[data-col="failed"] .lq-col__title {
+  border-bottom-color: var(--danger);
+}
+
+.lq-jobs {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-job {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.lq-job.is-next {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.lq-job__flag {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.lq-job__kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lq-job__title {
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.lq-job__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lq-job__reason {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+.lq-job[data-status="dead"] .lq-job__reason,
+.lq-job[data-status="failed"] .lq-job__reason {
+  color: var(--danger);
+  font-style: normal;
+}
+
+/* ---------- Recent runs ---------- */
+.lq-runs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.lq-runs th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--hairline) solid var(--line-strong);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.lq-runs td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--hairline) solid var(--line);
+  vertical-align: baseline;
+}
+
+.lq-runs th:first-child,
+.lq-runs td:first-child {
+  padding-inline-start: 0;
+}
+
+.lq-runs .is-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.lq-runs__title {
+  font-size: var(--text-base);
+}
+
+.lq-runs td[data-label="Ended"],
+.lq-runs td[data-label="Model"],
+.lq-runs td[data-label="Loop"] {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Phones: each run is a small block, title first. */
+@media (max-width: 47.99rem) {
+  .lq-runs thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .lq-runs,
+  .lq-runs tbody {
+    display: block;
+  }
+  .lq-runs tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: var(--hairline) solid var(--line);
+  }
+  .lq-runs td {
+    padding: 0;
+    border: 0;
+  }
+  .lq-runs td.lq-runs__title {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .lq-runs .is-num {
+    text-align: start;
+  }
+}
+
+/* ---------- Event feed ---------- */
+.lq-feed {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.lq-feed__item {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--hairline) solid var(--line);
+}
+
+.lq-feed__time {
+  grid-row: span 2;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.lq-feed__what {
+  color: var(--text-muted);
+}
+
+.lq-feed__detail {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .lq-feed__item {
+    grid-template-columns: 4.75rem 16rem minmax(0, 1fr);
+  }
+  .lq-feed__time {
+    grid-row: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .lq-step__dot,
+  .lq-step[data-state="done"] .lq-step__dot,
+  .lq-step[data-state="active"] .lq-step__dot::before {
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+  .lq-step[data-state="todo"] .lq-step__dot {
+    background: Canvas;
+  }
+  .lq-step + .lq-step::before {
+    background: CanvasText;
+  }
+}

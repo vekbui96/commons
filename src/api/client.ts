@@ -225,3 +225,22 @@ export async function sendJson<T>(
     throw err;
   }
 }
+
+/**
+ * GET /api/apps/loops/view (docs/api-contract.md, `loops`): the ops hub's work
+ * view for the private Loops & queue app. Four answers:
+ *   - 200 with the view (schema 1, plus the API's `stale` flag): `{ missing: false, body }`;
+ *     the caller validates `body` (it stays `unknown` here).
+ *   - 200 `{ schema: 1, missing: true }` (the hub hasn't written it yet): `{ missing: true }`.
+ *   - 503 `view_not_ready` (exists, unreadable right now; keep the last view and retry)
+ *     and 502 `view_invalid`: thrown as ApiError with that code.
+ */
+export type LoopsViewResult = { missing: true } | { missing: false; body: unknown };
+
+export async function getLoopsView(base: string | null = API_BASE): Promise<LoopsViewResult> {
+  const body = await getJson<unknown>(appApiUrl("loops", "view", base));
+  if (typeof body === "object" && body !== null && (body as { missing?: unknown }).missing === true) {
+    return { missing: true };
+  }
+  return { missing: false, body };
+}
