@@ -1,6 +1,7 @@
 import { API_BASE } from "@/api/client";
 import { Button, NeedsApi } from "@/ui";
 import { EventFeed, RecentRuns } from "./History";
+import { Inbox } from "./Inbox";
 import { LoopCard } from "./Now";
 import { QueueBoard } from "./Queue";
 import { useNow, useWorkView } from "./useWorkView";
@@ -78,6 +79,8 @@ export function WorkViewScreen({
         </p>
       )}
 
+      <Inbox items={view.inbox} now={now} onApplied={onRefresh} />
+
       <section className="lq-section" aria-labelledby="lq-now">
         <h2 id="lq-now" className="lq-section__title">
           Now
@@ -118,7 +121,8 @@ export function WorkViewScreen({
       </section>
 
       <p className="lq-note">
-        From the ops hub. Read only: approve, retry or clear flags on GitHub or in the Ops tab.
+        From the ops hub. Answers in "Waiting on you" go to the hub, which applies them on GitHub as you;
+        everything else here is read only.
       </p>
     </div>
   );

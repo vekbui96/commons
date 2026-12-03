@@ -10,7 +10,7 @@ import { ApiError } from "@/api/client";
 
 export type Verdict = "normal" | "no-opus" | "hold" | "unknown";
 export type QueueMode = "off" | "shadow" | "live";
-export type JobStatus = "queued" | "leased" | "running" | "done" | "failed" | "dead";
+export type JobStatus = "queued" | "leased" | "running" | "done" | "failed" | "dead" | "parked";
 export type LoopState = "idle" | "running" | "disabled";
 export type StepState = "done" | "active" | "todo" | "skipped" | "failed";
 export type Outcome = "deployed" | "failed" | "rolled-back" | "skipped" | "proposed";
@@ -91,6 +91,31 @@ export interface FeedEvent {
   detail: string;
 }
 
+export type InboxKind = "failed" | "review" | "input" | "deploy-uncertain";
+export type InboxAction = "retry" | "close" | "approve" | "approve-note" | "answer" | "continue" | "rollback";
+
+export interface InboxOption {
+  action: InboxAction;
+  label: string;
+  needsText: boolean;
+}
+
+/** One thing waiting on Ve (contract: "Inbox"). */
+export interface InboxItem {
+  id: string;
+  kind: InboxKind;
+  loop: string;
+  repo: string;
+  issue: number | null;
+  title: string;
+  url: string | null;
+  question: string;
+  since: string | null;
+  /** "nothing", "this loop's deploys", or whatever the hub wrote. */
+  blocking: string;
+  options: InboxOption[];
+}
+
 export interface WorkView {
   schema: 1;
   generatedAt: string;
@@ -99,6 +124,8 @@ export interface WorkView {
   loops: Loop[];
   recent: RecentRun[];
   events: FeedEvent[];
+  /** Waiting on Ve; empty when the hub sent none (older hubs too). */
+  inbox: InboxItem[];
   /** Added by the API: generatedAt is more than 10 minutes old. */
   stale: boolean;
 }
@@ -146,7 +173,7 @@ export function safeUrl(v: unknown): string | null {
   }
 }
 
-const JOB_STATUSES = ["queued", "leased", "running", "done", "failed", "dead"] as const;
+const JOB_STATUSES = ["queued", "leased", "running", "done", "failed", "dead", "parked"] as const;
 const STEP_STATES = ["done", "active", "todo", "skipped", "failed"] as const;
 const OUTCOMES = ["deployed", "failed", "rolled-back", "skipped", "proposed"] as const;
 
@@ -220,6 +247,48 @@ function parseLoop(l: Obj): Loop {
   };
 }
 
+const INBOX_KINDS = ["failed", "review", "input", "deploy-uncertain"] as const;
+const INBOX_ACTIONS = [
+  "retry",
+  "close",
+  "approve",
+  "approve-note",
+  "answer",
+  "continue",
+  "rollback",
+] as const;
+export const TEXT_ACTIONS: readonly InboxAction[] = ["approve-note", "answer"];
+
+/** Items without an id or a usable option are dropped: there is nothing to answer them with. */
+function parseInbox(v: unknown): InboxItem[] {
+  return list(v).flatMap((item): InboxItem[] => {
+    const id = str(item.id);
+    const options = list(item.options).flatMap((o): InboxOption[] => {
+      const action = oneOf(o.action, INBOX_ACTIONS, "retry");
+      if (o.action !== action) return [];
+      // The API takes text only for approve-note and answer.
+      const needsText = o.needsText === true && TEXT_ACTIONS.includes(action);
+      return [{ action, label: str(o.label) || ACTION_LABEL[action], needsText }];
+    });
+    if (!id) return [];
+    return [
+      {
+        id,
+        kind: oneOf(item.kind, INBOX_KINDS, "input"),
+        loop: str(item.loop),
+        repo: str(item.repo),
+        issue: numOrNull(item.issue),
+        title: str(item.title, "Untitled"),
+        url: safeUrl(item.url),
+        question: str(item.question),
+        since: strOrNull(item.since),
+        blocking: str(item.blocking, "nothing"),
+        options,
+      },
+    ];
+  });
+}
+
 /** Validates the top level, then reads everything below it leniently. */
 export function parseView(raw: unknown): WorkView {
   if (!isObj(raw)) throw new ViewFormatError("not an object");
@@ -263,6 +332,7 @@ export function parseView(raw: unknown): WorkView {
         issue: numOrNull(e.issue) || null,
         detail: str(e.detail),
       })),
+    inbox: parseInbox(raw.inbox),
     stale: raw.stale === true,
   };
 }
@@ -383,7 +453,8 @@ export function stepsFor(current: CurrentRun): Step[] {
 
 export type Column = "queued" | "running" | "done" | "failed";
 
-export const COLUMN_OF: Record<JobStatus, Column> = {
+/** Parked jobs wait on Ve (they are in the inbox): no column, not next up. */
+export const COLUMN_OF: Record<Exclude<JobStatus, "parked">, Column> = {
   queued: "queued",
   leased: "running",
   running: "running",
@@ -406,7 +477,7 @@ function time(iso: string | null): number {
  */
 export function columns(jobs: Job[], now: number): Record<Column, Job[]> {
   const out: Record<Column, Job[]> = { queued: [], running: [], done: [], failed: [] };
-  for (const job of jobs) out[COLUMN_OF[job.status]].push(job);
+  for (const job of jobs) if (job.status !== "parked") out[COLUMN_OF[job.status]].push(job);
   const waiting = (j: Job) => (time(j.notBefore) > now ? 1 : 0);
   out.queued.sort(
     (a, b) => waiting(a) - waiting(b) || b.priority - a.priority || time(a.createdAt) - time(b.createdAt),
@@ -416,6 +487,11 @@ export function columns(jobs: Job[], now: number): Record<Column, Job[]> {
   out.done = out.done.sort(newest).slice(0, FINISHED_LIMIT);
   out.failed = out.failed.sort(newest).slice(0, FINISHED_LIMIT);
   return out;
+}
+
+/** Jobs set aside until Ve answers, oldest first. */
+export function parkedJobs(jobs: Job[]): Job[] {
+  return jobs.filter((j) => j.status === "parked").sort((a, b) => time(a.createdAt) - time(b.createdAt));
 }
 
 /** The job the dispatcher takes next: one marked wouldStart, else the head of the queue if it is ready. */
@@ -512,4 +588,119 @@ export function describeError(err: unknown): string {
     default:
       return "The work view couldn't be loaded right now.";
   }
+}
+
+// ---------- inbox ----------
+
+export const KIND_LABEL: Record<InboxKind, string> = {
+  failed: "Failed",
+  review: "Review",
+  input: "Needs input",
+  "deploy-uncertain": "Deploy check",
+};
+
+export const ACTION_LABEL: Record<InboxAction, string> = {
+  retry: "Retry",
+  close: "Close",
+  approve: "Approve",
+  "approve-note": "Approve with a note",
+  answer: "Answer",
+  continue: "Continue",
+  rollback: "Roll back",
+};
+
+/** These change something that can't be taken back with one click, so they ask first. */
+export function isDestructive(action: InboxAction): boolean {
+  return action === "close" || action === "rollback";
+}
+
+/** The option that moves things forward gets the primary button. */
+const FORWARD: readonly InboxAction[] = ["approve", "retry", "continue", "answer", "approve-note"];
+
+export function primaryOption(options: InboxOption[]): InboxOption | undefined {
+  return options.find((o) => FORWARD.includes(o.action) && !isDestructive(o.action));
+}
+
+/** "Blocks nothing" / "Pauses cardlens deploys". */
+export function blockingText(item: InboxItem): string {
+  const b = item.blocking.trim();
+  if (b === "" || b === "nothing") return "Blocks nothing";
+  if (/deploy/i.test(b)) return `Pauses ${item.loop || "this loop's"} deploys`;
+  return `Blocks ${b}`;
+}
+
+export function blocksSomething(item: InboxItem): boolean {
+  const b = item.blocking.trim();
+  return b !== "" && b !== "nothing";
+}
+
+/** What the inline confirmation asks before a destructive option. */
+export function confirmText(item: InboxItem, option: InboxOption): string {
+  const what = item.issue !== null ? `#${item.issue}` : "this item";
+  if (option.action === "rollback")
+    return `Roll back ${item.loop || "this loop"}'s last deploy to the previous version?`;
+  return `Close ${what} on GitHub? The loop won't pick it up again.`;
+}
+
+export const ACTION_TEXT_MAX = 2000;
+export const ACTION_POLL_MS = 2_000;
+export const ACTION_WAIT_MS = 60_000;
+
+const IDENTITY_CODES = [
+  "self_request",
+  "identity_not_ready",
+  "not_owner",
+  "identity_required",
+  "not_via_tailscale",
+  "wrong_host",
+];
+
+/** A failed POST in one sentence (codes: docs/api-contract.md, loops inbox actions). */
+export function describeActionError(err: unknown, now: number = Date.now()): string {
+  if (err instanceof ApiError) {
+    switch (err.code) {
+      case "not_offered":
+        return "Already handled, or no longer offered. The list refreshes shortly.";
+      case "rate_limited": {
+        const sec = err.retryAfterSec;
+        const when =
+          sec === null
+            ? "later"
+            : sec < 90
+              ? "in a minute"
+              : `after ${formatClock(new Date(now + sec * 1000).toISOString())}`;
+        return `That's the limit of 30 actions an hour. Try again ${when}.`;
+      }
+      case "inbox_unavailable":
+        return "The hub isn't accepting actions yet. Do this on GitHub for now.";
+      case "view_not_ready":
+      case "view_invalid":
+        return "The work view can't be read right now, so the API can't check this. Try again shortly.";
+      case "action_header_required":
+        return "The API refused the request (missing action header). Reload the page and try again.";
+      case "text_required":
+        return "Write something first: this option needs a note.";
+      case "text_too_long":
+        return "That note is over 2000 characters. Shorten it and send again.";
+      case "text_not_allowed":
+        return "This option doesn't take a note. Send it without one.";
+      case "invalid_body":
+      case "invalid_inbox_id":
+      case "invalid_action":
+      case "invalid_text":
+        return "The API didn't accept that request. Reload the page and try again.";
+    }
+    if (err.code && IDENTITY_CODES.includes(err.code)) return describeError(err);
+    if (err.status === 401 || err.status === 403)
+      return "Not allowed. Only the tailnet owner can act on the inbox.";
+    if (err.status === 404) return "The API doesn't take actions yet. It will once commons-api is updated.";
+  }
+  return "Couldn't send that. Check the connection and try again.";
+}
+
+/** When a rate-limit answer says actions may start again, or null. */
+export function retryAt(err: unknown, now: number): number | null {
+  return err instanceof ApiError && err.code === "rate_limited"
+    ? now + (err.retryAfterSec ?? 60) * 1000
+    : null;
 }

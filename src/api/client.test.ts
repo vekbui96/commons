@@ -9,6 +9,9 @@ import {
   checkReachable,
   getHealth,
   getLoopsView,
+  getLoopsActionStatus,
+  postLoopsAction,
+  ACTION_HEADER,
   ApiError,
   hasApi,
   normaliseBase,
@@ -172,5 +175,85 @@ describe("getLoopsView", () => {
     await expect(getLoopsView(base)).rejects.toMatchObject({ status: 503, code: "view_not_ready" });
     answer(502, { ok: false, error: "view_invalid" });
     await expect(getLoopsView(base)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("loop actions", () => {
+  afterEach(() => resetSession());
+
+  function stub(answer: (url: string, init: RequestInit) => [number, unknown]) {
+    const fetchMock = vi.fn().mockImplementation((url: string, init: RequestInit = {}) => {
+      if (url === "/api/session") {
+        return Promise.resolve(new Response(JSON.stringify({ ok: true, login: "me", csrfToken: "t" })));
+      }
+      const [status, body] = answer(url, init);
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("posts an action with the guard header and the session token", async () => {
+    const fetchMock = stub(() => [202, { requestId: "r-1" }]);
+    await expect(
+      postLoopsAction({ inboxId: "inb_a", action: "answer", text: "use the blue one" }, ""),
+    ).resolves.toEqual({ requestId: "r-1" });
+    const [url, init] = fetchMock.mock.calls.at(-1)! as [string, RequestInit];
+    expect(url).toBe("/api/apps/loops/actions");
+    expect(init.method).toBe("POST");
+    const headers = init.headers as Record<string, string>;
+    expect(headers[ACTION_HEADER]).toBe("1");
+    expect(headers[TOKEN_HEADER]).toBe("t");
+    expect(JSON.parse(init.body as string)).toEqual({
+      inboxId: "inb_a",
+      action: "answer",
+      text: "use the blue one",
+    });
+  });
+
+  it("throws the API's codes (409, 429, 503 inbox_unavailable) and a missing requestId", async () => {
+    for (const [status, error] of [
+      [409, "not_offered"],
+      [429, "rate_limited"],
+      [503, "inbox_unavailable"],
+    ] as const) {
+      stub(() => [status, { ok: false, error }]);
+      await expect(postLoopsAction({ inboxId: "inb_a", action: "retry" }, "")).rejects.toMatchObject({
+        name: "ApiError",
+        status,
+        code: error,
+      });
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(
+          url === "/api/session"
+            ? new Response(JSON.stringify({ ok: true, login: "me", csrfToken: "t" }))
+            : new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+                status: 429,
+                headers: { "Retry-After": "120" },
+              }),
+        ),
+      ),
+    );
+    await expect(postLoopsAction({ inboxId: "inb_a", action: "retry" }, "")).rejects.toMatchObject({
+      retryAfterSec: 120,
+    });
+    stub(() => [202, {}]);
+    await expect(postLoopsAction({ inboxId: "inb_a", action: "retry" }, "")).rejects.toThrow(/requestId/);
+  });
+
+  it("reads a request's status, treating anything unknown as pending", async () => {
+    const fetchMock = stub(() => [200, { status: "rejected", detail: "already handled" }]);
+    await expect(getLoopsActionStatus("r 1", "")).resolves.toEqual({
+      status: "rejected",
+      detail: "already handled",
+    });
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/apps/loops/actions/r%201");
+    stub(() => [200, { status: "pending", detail: null }]);
+    await expect(getLoopsActionStatus("r-2", "")).resolves.toEqual({ status: "pending", detail: "" });
+    stub(() => [200, { status: "weird" }]);
+    await expect(getLoopsActionStatus("r-2", "")).resolves.toEqual({ status: "pending", detail: "" });
   });
 });

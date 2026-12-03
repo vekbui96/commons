@@ -1,14 +1,14 @@
 # Loops & queue
 
-Ve's work view at `#/apps/loops-queue`: each innovation loop now (step tracker), the job queue, recent runs, events. Internal, **private**, backend: `GET /api/apps/loops/view` (the hub's `work-view.json`, schema 1; contract `plans/2026-12-02-server-architecture/work-view-contract.md`).
+Ve's work view at `#/apps/loops-queue`: "Waiting on you" inbox, each innovation loop now (step tracker), the job queue, recent runs, events. Internal, **private**, backend: `GET /api/apps/loops/view` (the hub's `work-view.json`, schema 1) and `POST /api/apps/loops/actions` + `GET .../actions/<id>`; contract `plans/2026-12-02-server-architecture/work-view-contract.md` ("Inbox").
 
-- `view.ts`: types, `parseView` (strict top level, lenient below), polling/staleness, step labels, queue columns, next up, error sentences. `fixture.ts`: tests only.
-- `App.tsx`: header (freshness, budget chip), sections. `Now.tsx`: loop cards + `StepTracker`. `Queue.tsx`: board. `History.tsx`: recent runs table, event feed. `useWorkView.ts`: 15 s polling while busy, 60 s idle, none while hidden.
+- `view.ts`: types, `parseView` (strict top level, lenient below), polling/staleness, step labels, queue columns (parked jobs: no column, never next up), inbox labels and action errors. `fixture.ts`: tests only.
+- `App.tsx`: header, sections. `Inbox.tsx`: inbox cards (phases idle/write/confirm/sending/pending/applied/rejected/timeout/error; polls 2 s up to 60 s). `Now.tsx`: loop cards. `Queue.tsx`: board + Parked fold. `History.tsx`: runs, events. `useWorkView.ts`: 15 s / 60 s polling.
 - `loops-queue.css`: tokens only.
 
 Rules:
 
-- Read only. Never says "started" for shadow-mode jobs; `queue.mode` off/shadow/live drives the board. Links: https only.
-- Stale after 6 min while busy, 20 min idle. 503 `*_not_ready` / 404 = missing (quiet message). A failed refresh keeps the last good view.
+- Read only except inbox options. Close and Roll back confirm inline first; text options cap at 2000. Never says "started" for shadow-mode jobs. Links: https only.
+- Stale after 6 min while busy, 10 idle. 503 `*_not_ready` / 404 = missing (quiet message). Inbox strings stay in this folder (public check-dist looks for them).
 
 Test: `npm run check:app -- loops-queue`. By hand: 390 and 1440 @1.25, light/dark, with the fixture mocked in Playwright.

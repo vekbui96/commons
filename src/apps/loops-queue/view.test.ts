@@ -5,8 +5,14 @@ import {
   POLL_BUSY_MS,
   POLL_IDLE_MS,
   ViewFormatError,
+  blockingText,
   columns,
+  confirmText,
+  describeActionError,
   describeError,
+  parkedJobs,
+  primaryOption,
+  retryAt,
   formatDuration,
   formatModel,
   isStale,
@@ -28,7 +34,7 @@ describe("parseView", () => {
     const view = parseView(sampleView(NOW));
     expect(view.budget.verdict).toBe("normal");
     expect(view.queue.mode).toBe("shadow");
-    expect(view.queue.jobs).toHaveLength(6);
+    expect(view.queue.jobs).toHaveLength(7);
     expect(view.loops.map((l) => l.state)).toEqual(["running", "idle"]);
     expect(view.loops[0]!.current?.steps).toHaveLength(10);
     expect(view.loops[1]!.needsVe).toBe(true);
@@ -149,5 +155,94 @@ describe("helpers", () => {
     expect(problemOf(new ViewFormatError("bad"))).toBe("invalid");
     expect(problemOf(new TypeError("network"))).toBe("other");
     expect(describeError(new ApiError(403, "not_owner", "/x"))).toMatch(/someone other/);
+  });
+});
+
+describe("inbox", () => {
+  it("reads the inbox and drops items without an id and options it doesn't know", () => {
+    const raw = sampleView(NOW);
+    const view = parseView({
+      ...raw,
+      inbox: [
+        ...raw.inbox,
+        { kind: "failed", title: "no id" },
+        {
+          id: "inb_x",
+          kind: "mystery",
+          title: "odd",
+          options: [{ action: "explode" }, { action: "retry" }],
+          url: "javascript:alert(1)",
+        },
+      ],
+    });
+    expect(view.inbox.map((i) => i.id)).toEqual(["inb_deploy214", "inb_failed59", "inb_review377", "inb_x"]);
+    const odd = view.inbox[3]!;
+    expect(odd.kind).toBe("input");
+    expect(odd.options).toEqual([{ action: "retry", label: "Retry", needsText: false }]);
+    expect(odd.url).toBeNull();
+    expect(odd.blocking).toBe("nothing");
+    expect(view.inbox[1]!.options[1]).toEqual({
+      action: "answer",
+      label: "Retry with a note",
+      needsText: true,
+    });
+  });
+
+  it("treats a hub without an inbox as an empty one", () => {
+    const { inbox: _ignored, ...raw } = sampleView(NOW);
+    expect(parseView(raw).inbox).toEqual([]);
+  });
+
+  it("keeps parked jobs out of the columns and out of next up", () => {
+    const view = parseView(sampleView(NOW, "live"));
+    const cols = columns(view.queue.jobs, NOW);
+    const all = Object.values(cols).flat();
+    expect(all.some((j) => j.status === "parked")).toBe(false);
+    expect(parkedJobs(view.queue.jobs).map((j) => j.issue)).toEqual([59]);
+    // The parked job is marked wouldStart, but the queued one is next.
+    expect(nextUp(view.queue.jobs, NOW)?.id).toBe("j-103");
+  });
+
+  it("says what an item blocks, which button leads and what to confirm", () => {
+    const [deploy, failed, review] = parseView(sampleView(NOW)).inbox;
+    expect(blockingText(deploy!)).toBe("Pauses portfolio deploys");
+    expect(blockingText(failed!)).toBe("Blocks nothing");
+    expect(primaryOption(deploy!.options)?.action).toBe("continue");
+    expect(primaryOption(review!.options)?.action).toBe("approve");
+    expect(confirmText(failed!, failed!.options[2]!)).toBe(
+      "Close #59 on GitHub? The loop won't pick it up again.",
+    );
+    expect(confirmText(deploy!, deploy!.options[1]!)).toMatch(/^Roll back portfolio's last deploy/);
+  });
+
+  it("explains failed actions by the contract's codes", () => {
+    const err = (status: number, error?: string, retryAfterSec: number | null = null) =>
+      new ApiError(status, error, "/x", {}, retryAfterSec);
+    expect(describeActionError(err(503, "inbox_unavailable"))).toMatch(
+      /^The hub isn't accepting actions yet/,
+    );
+    expect(describeActionError(err(429, "rate_limited", 30))).toBe(
+      "That's the limit of 30 actions an hour. Try again in a minute.",
+    );
+    expect(describeActionError(err(429, "rate_limited", 1800), NOW)).toMatch(/Try again after \S/);
+    expect(describeActionError(err(429, "rate_limited"))).toMatch(/Try again later\.$/);
+    expect(describeActionError(err(409, "not_offered"))).toMatch(/^Already handled, or no longer offered/);
+    expect(describeActionError(err(403, "action_header_required"))).toMatch(/missing action header/);
+    expect(describeActionError(err(400, "text_required"))).toMatch(/needs a note/);
+    expect(describeActionError(err(400, "text_too_long"))).toMatch(/over 2000/);
+    expect(describeActionError(err(400, "text_not_allowed"))).toMatch(/doesn't take a note/);
+    expect(describeActionError(err(403, "not_owner"))).toMatch(/someone other than the owner/);
+    expect(describeActionError(err(403, "csrf_token_invalid"))).toMatch(/^Not allowed/);
+    expect(describeActionError(new TypeError("Failed to fetch"))).toMatch(/^Couldn't send that/);
+    expect(retryAt(err(429, "rate_limited", 120), NOW)).toBe(NOW + 120_000);
+    expect(retryAt(err(409, "not_offered"), NOW)).toBeNull();
+  });
+
+  it("only lets approve-note and answer take text", () => {
+    const view = parseView({
+      ...sampleView(NOW),
+      inbox: [{ id: "inb_abcdef", kind: "failed", options: [{ action: "retry", needsText: true }] }],
+    });
+    expect(view.inbox[0]!.options[0]!.needsText).toBe(false);
   });
 });

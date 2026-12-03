@@ -76,6 +76,8 @@ export class ApiError extends Error {
     url: string,
     /** The parsed JSON error body, when there was one (e.g. `problems`, `reason`, `revision`). */
     readonly body: Record<string, unknown> = {},
+    /** Seconds from a `Retry-After` header (429), when it sent one. */
+    readonly retryAfterSec: number | null = null,
   ) {
     super(`${status}${code ? ` ${code}` : ""} for ${url}`);
     this.name = "ApiError";
@@ -100,7 +102,14 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await errorBody(res);
-    throw new ApiError(res.status, typeof body.error === "string" ? body.error : undefined, url, body);
+    const retryAfter = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
+    throw new ApiError(
+      res.status,
+      typeof body.error === "string" ? body.error : undefined,
+      url,
+      body,
+      Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : null,
+    );
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -206,12 +215,15 @@ export async function sendJson<T>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
   base: string | null = API_BASE,
+  /** Extra request headers (an endpoint's own guard header, for example). */
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   const send = async (fresh: boolean) => {
     const { csrfToken } = await getSession(base, { fresh });
     return requestJson<T>(url, {
       method,
       headers: {
+        ...extraHeaders,
         [TOKEN_HEADER]: csrfToken,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
@@ -243,4 +255,50 @@ export async function getLoopsView(base: string | null = API_BASE): Promise<Loop
     return { missing: true };
   }
   return { missing: false, body };
+}
+
+/** The guard header loop actions carry (docs/api-contract.md, `loops`). */
+export const ACTION_HEADER = "X-Commons-Action";
+
+export interface LoopsActionRequest {
+  inboxId: string;
+  action: string;
+  /** Only for approve-note and answer; at most 2000 characters. */
+  text?: string;
+}
+
+/**
+ * POST /api/apps/loops/actions: asks the hub to apply one inbox option. The API
+ * answers 202 `{ requestId }`; the hub applies it later (see getLoopsActionStatus).
+ * Same origin only. Errors come back as ApiError with the contract's code
+ * (403 `action_header_required`, 409 `not_offered`, 429 `rate_limited` with
+ * retryAfterSec, 503 `inbox_unavailable`, 400 `text_*`, plus identity/CSRF).
+ */
+export async function postLoopsAction(
+  request: LoopsActionRequest,
+  base: string | null = API_BASE,
+): Promise<{ requestId: string }> {
+  const body = await sendJson<unknown>(appApiUrl("loops", "actions", base), "POST", request, base, {
+    [ACTION_HEADER]: "1",
+  });
+  const requestId =
+    typeof body === "object" && body !== null ? (body as { requestId?: unknown }).requestId : undefined;
+  if (typeof requestId !== "string" || requestId === "") throw new Error("no requestId in the answer");
+  return { requestId };
+}
+
+export type LoopsActionState = "pending" | "applied" | "rejected";
+
+/**
+ * GET /api/apps/loops/actions/<requestId>: where a request stands. No result
+ * file yet, or an unknown state, reads as pending; a null detail as "".
+ */
+export async function getLoopsActionStatus(
+  requestId: string,
+  base: string | null = API_BASE,
+): Promise<{ status: LoopsActionState; detail: string }> {
+  const body = await getJson<unknown>(appApiUrl("loops", `actions/${encodeURIComponent(requestId)}`, base));
+  const o = typeof body === "object" && body !== null ? (body as { status?: unknown; detail?: unknown }) : {};
+  const status = o.status === "applied" || o.status === "rejected" ? o.status : "pending";
+  return { status, detail: typeof o.detail === "string" ? o.detail : "" };
 }

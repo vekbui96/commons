@@ -76,7 +76,20 @@ const resumeTailorPrivate = [
   { what: 'resume tailor label ("Rewrite with AI")', needles: ["Rewrite with AI"] },
 ];
 
-const items = [...privateApps, ...privateTabs, ...opsHub, ...nfcPrivate, ...resumeTailorPrivate];
+// The loops inbox (src/apps/loops-queue/Inbox.tsx): already covered by its private
+// app, but its labels are checked by name too so a copy into shared code is caught.
+const loopsInbox = [
+  { what: 'loops inbox label ("Nothing waiting on you")', needles: ["Nothing waiting on you"] },
+];
+
+const items = [
+  ...privateApps,
+  ...privateTabs,
+  ...opsHub,
+  ...nfcPrivate,
+  ...resumeTailorPrivate,
+  ...loopsInbox,
+];
 if (items.length === 0) {
   console.log(`check-dist (${target}): no private apps or tabs in src/; nothing to check.`);
   process.exit(0);

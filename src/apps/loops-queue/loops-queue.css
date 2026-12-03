@@ -154,6 +154,157 @@
   line-height: var(--leading-tight);
 }
 
+/* ---------- Inbox: waiting on you ---------- */
+.lq-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.lq-count[data-zero] {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.lq-asks {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 64rem) {
+  .lq-asks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lq-ask {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: opacity var(--duration) var(--ease);
+}
+
+/* Something is paused until this is answered: the whole frame says so. */
+.lq-ask[data-blocking] {
+  border: 2px solid var(--danger);
+}
+
+.lq-ask[data-phase="applied"] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  opacity: 0.72;
+}
+
+.lq-ask__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lq-ask__loop {
+  text-transform: capitalize;
+}
+
+.lq-ask__since {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.lq-ask__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.lq-ask__question {
+  max-width: 68ch;
+  line-height: var(--leading-body);
+}
+
+.lq-ask__blocks {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.lq-ask__blocks[data-blocking] {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
+
+.lq-ask__status {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+.lq-ask__status[data-phase="applied"] {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.lq-ask__status[data-phase="rejected"],
+.lq-ask__status[data-phase="error"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lq-ask__status[data-phase="timeout"] {
+  background: var(--warn-bg);
+  color: var(--text);
+}
+
+.lq-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lq-ask__destructive {
+  color: var(--danger);
+}
+
+.lq-ask__write,
+.lq-ask__confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+}
+
+.lq-ask__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.lq-ask__text {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.lq-ask__count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lq-ask__confirm p {
+  font-weight: var(--weight-medium);
+}
+
 /* ---------- Now: loop cards ---------- */
 .lq-loops {
   display: grid;
@@ -531,6 +682,39 @@
 .lq-job[data-status="failed"] .lq-job__reason {
   color: var(--danger);
   font-style: normal;
+}
+
+/* Parked: a quiet fold under the board. These jobs are out of line until
+   Ve answers them in the inbox, so they read dimmed. */
+.lq-parked {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lq-parked__summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.lq-parked__why {
+  font-weight: var(--weight-regular);
+}
+
+.lq-parked__jobs {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.lq-parked__jobs .lq-job {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+}
+.lq-parked__jobs .lq-job__title {
+  color: var(--text-muted);
 }
 
 /* ---------- Recent runs ---------- */

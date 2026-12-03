@@ -1,5 +1,14 @@
 import { cx } from "@/ui";
-import { columns, jobReason, nextUp, shortRepo, type Column, type Job, type QueueMode } from "./view";
+import {
+  columns,
+  jobReason,
+  nextUp,
+  parkedJobs,
+  shortRepo,
+  type Column,
+  type Job,
+  type QueueMode,
+} from "./view";
 
 const COLUMN_TITLE: Record<Column, string> = {
   queued: "Queued",
@@ -37,6 +46,7 @@ function JobItem({ job, mode, next, now }: { job: Job; mode: QueueMode; next: bo
         <span className="num">{job.kind}</span>
         {job.status === "dead" && <span className="lq-tag is-bad">Dead-letter</span>}
         {job.status === "leased" && <span className="lq-tag">Starting</span>}
+        {job.status === "parked" && <span className="lq-tag">Waiting on you</span>}
       </p>
       <p className="lq-job__title">
         {job.url ? (
@@ -74,6 +84,7 @@ export function QueueBoard({ mode, jobs, now }: { mode: QueueMode; jobs: Job[]; 
   }
   const cols = columns(jobs, now);
   const next = nextUp(jobs, now);
+  const parked = parkedJobs(jobs);
   return (
     <>
       {mode === "shadow" && (
@@ -107,6 +118,19 @@ export function QueueBoard({ mode, jobs, now }: { mode: QueueMode; jobs: Job[]; 
           </section>
         ))}
       </div>
+      {parked.length > 0 && (
+        <details className="lq-parked" data-testid="lq-parked">
+          <summary className="lq-parked__summary">
+            Parked <span className="num">{parked.length}</span>
+            <span className="lq-parked__why"> · waiting on you, not in line</span>
+          </summary>
+          <ul className="lq-jobs lq-parked__jobs">
+            {parked.map((job) => (
+              <JobItem key={job.id} job={job} mode={mode} next={false} now={now} />
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
