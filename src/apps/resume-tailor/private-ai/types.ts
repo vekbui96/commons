@@ -28,15 +28,78 @@ export type JobError =
   | "runner_failed";
 
 export interface Role {
+  /** `^[A-Za-z0-9_-]{1,40}$`, unique across roles, projects and education; what an entry's `ref` names. */
+  id?: string;
   employer: string;
   title?: string;
   dates?: string;
+  /** The role's bullet group names, verbatim. */
+  groups?: string[];
 }
 
+export interface Project {
+  id?: string;
+  name: string;
+  dates?: string;
+  groups?: string[];
+}
+
+export interface Education {
+  id?: string;
+  school: string;
+  degree?: string;
+  dates?: string;
+  groups?: string[];
+}
+
+export interface SkillLine {
+  label: string;
+  items: string[];
+}
+
+/** Contact details: stored, never sent to the model, never logged. */
+export interface ResumeHeaderInput {
+  name?: string;
+  headline?: string;
+  location?: string;
+  email?: string;
+  phone?: string;
+  links?: string[];
+}
+
+export interface ResumeInput {
+  text: string;
+  roles: Role[];
+  projects?: Project[];
+  education?: Education[];
+  skills?: SkillLine[];
+  header?: ResumeHeaderInput;
+}
+
+export type LineKind = "entry" | "dates" | "group" | "bullet" | "skills" | "paragraph";
+
+export interface Entry {
+  /** "" or a resume id (roles, projects, education). */
+  ref: string;
+  heading: string;
+  dates: string;
+  bullets: string[];
+  groups: { name: string; bullets: string[] }[];
+}
+
+/**
+ * A plain section (`lines` only) or a structured one (`intro`, `skills`,
+ * `entries`). The API derives `lines` and `kinds` for structured sections; a
+ * section without `kinds` (every job made before the change) is plain.
+ */
 export interface Section {
   id: string;
   heading: string;
   lines: string[];
+  kinds?: LineKind[];
+  intro?: string[];
+  skills?: SkillLine[];
+  entries?: Entry[];
 }
 
 export interface NewQuestion {
@@ -51,7 +114,7 @@ export interface NewJob {
   company?: string;
   title?: string;
   posting: string;
-  resume: { text: string; roles: Role[] };
+  resume: ResumeInput;
   keywords: { matched: string[]; missing: string[] };
   coverage: Record<string, unknown>;
   draft: { sections: Section[] };
@@ -158,6 +221,8 @@ export interface AiStatus {
   queued: number;
   waitReason: WaitReason | null;
   counts: Counts;
+  /** Open questions across jobs (older APIs leave it out). */
+  openQuestions?: number;
   changeSeq: number;
 }
 

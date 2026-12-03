@@ -16,6 +16,7 @@ import {
   KIND_LABELS,
   STATE_LABELS,
   versionText,
+  warningNote,
   warningText,
   when,
 } from "./labels";
@@ -28,7 +29,7 @@ function SectionBody({ section }: { section: Section }) {
     <div className="rta-section">
       {section.heading && <h4 className="rta-section__heading">{section.heading}</h4>}
       {section.lines.map((line, i) => (
-        <p key={i} className="rta-section__line">
+        <p key={i} className="rta-section__line" data-kind={section.kinds?.[i]}>
           {line}
         </p>
       ))}
@@ -114,7 +115,7 @@ function VersionView({
               <li key={i}>
                 <strong>{warningText(w.kind)}</strong>: {w.value}
                 {w.sectionId && ` (${sectionName(w.sectionId)})`}
-                {w.note && <span className="rta-muted"> {w.note}</span>}
+                {w.note && <span className="rta-muted"> {warningNote(w.kind, w.note)}</span>}
               </li>
             ))}
           </ul>

@@ -92,7 +92,25 @@ export const WARNING_LABELS: Record<string, string> = {
   unverified_url: "Link not found in your resume",
   unverified_phone: "Phone number not found in your resume",
   role_changed: "A role's title or dates changed",
+  entry_changed: "An entry's heading, dates or groups changed",
+  entry_unknown: "An entry that isn't in your resume",
 };
+
+/** "heading: Engineer; dates: Mar 2021 – Present; group: Infra" -> plain words. */
+export function warningNote(kind: string, note: string): string {
+  if (kind !== "entry_changed") return note;
+  return note
+    .split(/;\s*/)
+    .map((part) => {
+      const m = /^(heading|dates|group):\s*(.*)$/.exec(part.trim());
+      if (!m) return part.trim();
+      const [, what, value] = m;
+      if (what === "heading") return `heading lost "${value}"`;
+      if (what === "dates") return value === "none" ? "dates added" : `dates were "${value}"`;
+      return `group "${value}" isn't in your resume`;
+    })
+    .join("; ");
+}
 
 export function warningText(kind: string): string {
   return WARNING_LABELS[kind] ?? kind.replace(/_/g, " ");
@@ -108,6 +126,12 @@ export const KIND_LABELS: Record<Version["kind"], string> = {
 export function jobName(job: Pick<JobSummary, "company" | "title">): string {
   if (job.title && job.company) return `${job.title} at ${job.company}`;
   return job.title || job.company || "Untitled job";
+}
+
+/** The Questions badge: open questions (newer APIs), else jobs waiting for answers. */
+export function openQuestionCount(status: AiStatus | null): number {
+  if (!status) return 0;
+  return typeof status.openQuestions === "number" ? status.openQuestions : (status.counts.needs_answers ?? 0);
 }
 
 /** Where a job is right now, in one line. */

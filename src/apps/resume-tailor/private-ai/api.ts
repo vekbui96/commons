@@ -16,10 +16,26 @@ import type {
   JobSummary,
   NewJob,
 } from "./types";
+import { LIMITS, legacyJob } from "./payload";
 
 export const AI_PREFIX = "/api/apps/resume-tailor/";
 
 type Method = "POST" | "PATCH" | "DELETE";
+
+/**
+ * True for the refusal an API from before structured sections gives a section
+ * over its old 60-line limit (it ignores the other new fields). The new API's
+ * limit is 200, so this can only mean the old one.
+ */
+export function isLegacyLineLimit(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    err.status === 413 &&
+    err.code === "input_too_large" &&
+    err.body.max === LIMITS.legacySectionLines &&
+    /draft\.sections\[\d+\]\.lines$/.test(String(err.body.field ?? ""))
+  );
+}
 
 export function makeApi(base: string | null) {
   const url = (path: string) => apiUrl(`${AI_PREFIX}${path}`, base);
@@ -38,7 +54,12 @@ export function makeApi(base: string | null) {
       const qs = params.toString();
       return get<{ jobs: JobSummary[]; counts: Counts }>(`jobs${qs ? `?${qs}` : ""}`);
     },
-    createJobs: (jobs: NewJob[]) => send<{ jobs: JobSummary[] }>("jobs", "POST", { jobs }),
+    /** Sends structured jobs; an older API that refuses a long section gets them again in its shape. */
+    createJobs: (jobs: NewJob[]) =>
+      send<{ jobs: JobSummary[] }>("jobs", "POST", { jobs }).catch((err: unknown) => {
+        if (!isLegacyLineLimit(err)) throw err;
+        return send<{ jobs: JobSummary[] }>("jobs", "POST", { jobs: jobs.map(legacyJob) });
+      }),
     job: (id: string) => detail(get(job(id))),
     patchJob: (id: string, patch: { company?: string; title?: string; maxRevisions?: number }) =>
       detail(send(job(id), "PATCH", patch)),

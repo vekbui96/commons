@@ -9,7 +9,7 @@ import { NeedsApi, Toast, useToast } from "@/ui";
 import { ApiContext, makeApi } from "./api";
 import { ContextView } from "./ContextView";
 import { JobsView } from "./JobsView";
-import { PHASE_LABELS, waitText } from "./labels";
+import { openQuestionCount, PHASE_LABELS, waitText } from "./labels";
 import { QuestionsInbox } from "./QuestionsInbox";
 import { RewritePanel, type TailorSource } from "./RewritePanel";
 import type { AiStatus } from "./types";
@@ -88,7 +88,7 @@ export default function PrivateAi({ tailorView, source, base = API_BASE }: Priva
   const { show, toast } = useToast();
   const onToast = useCallback((m: string) => show(m), [show]);
   const changeSeq = status?.changeSeq;
-  const waiting = status?.counts.needs_answers ?? 0;
+  const waiting = openQuestionCount(status);
   const openJob = useCallback((id: string) => {
     setSelected(id);
     setView("jobs");
@@ -118,7 +118,7 @@ export default function PrivateAi({ tailorView, source, base = API_BASE }: Priva
                 <span className="rta-count num">
                   <span className="visually-hidden">, </span>
                   {waiting}
-                  <span className="visually-hidden"> waiting</span>
+                  <span className="visually-hidden"> open</span>
                 </span>
               )}
             </button>

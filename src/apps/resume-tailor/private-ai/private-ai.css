@@ -470,6 +470,21 @@
   white-space: pre-wrap;
 }
 
+/* Structured sections: entry headings and group names stand out, dates step back. */
+.rta-section__line[data-kind="entry"] {
+  margin-top: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.rta-section__line[data-kind="group"] {
+  font-weight: var(--weight-medium);
+}
+
+.rta-section__line[data-kind="dates"] {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .rta-flags {
   display: grid;
   gap: var(--space-2);

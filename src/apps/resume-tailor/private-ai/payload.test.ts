@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseResume } from "../resume";
-import { SAMPLE_POSTING, SAMPLE_RESUME } from "../sample";
+import { SAMPLE_POSTING, SAMPLE_RESUME, SAMPLE_TEMPLATE } from "../sample";
 import { tailor } from "../tailor";
 import { CAN, errorText, isBusy, jobProgress, versionMarkdown, versionText, waitText } from "./labels";
 import { status, summary } from "./mockApi";
-import { buildNewJob, draftSections, jobFromPosting, rolesOf, sendProblem } from "./payload";
+import { buildNewJob, draftSections, jobFromPosting, legacyJob, rolesOf, sendProblem } from "./payload";
 import { FAST_POLL_MS, pollDelay, SLOW_POLL_MS } from "./useAiStatus";
 
 describe("newJob payload", () => {
@@ -31,14 +31,40 @@ describe("newJob payload", () => {
     expect(sections[2]!.heading).toBe("EXPERIENCE");
   });
 
-  it("splits a section over 60 lines and keeps ids unique", () => {
-    const text = `SKILLS\n${Array.from({ length: 130 }, (_, i) => `- skill ${i}`).join("\n")}`;
-    const sections = draftSections(text);
-    expect(sections.map((s) => [s.id, s.lines.length])).toEqual([
-      ["skills", 60],
-      ["skills-2", 60],
-      ["skills-3", 10],
+  it("keeps a long section whole up to 200 lines, and splits over that", () => {
+    const text = (n: number) => `SKILLS\n${Array.from({ length: n }, (_, i) => `- skill ${i}`).join("\n")}`;
+    expect(draftSections(text(130)).map((s) => [s.id, s.lines.length])).toEqual([["skills", 130]]);
+    expect(draftSections(text(210)).map((s) => [s.id, s.lines.length])).toEqual([
+      ["skills", 200],
+      ["skills-2", 10],
     ]);
+  });
+
+  it("splits sections at 60 lines with unique ids for an API from before structured sections", () => {
+    const job = buildNewJob({
+      resume: SAMPLE_TEMPLATE,
+      posting: SAMPLE_POSTING,
+      result: tailor(SAMPLE_TEMPLATE, SAMPLE_POSTING),
+    });
+    const long = {
+      ...job.draft.sections[1]!,
+      id: "experience",
+      lines: Array.from({ length: 130 }, (_, i) => `- b ${i}`),
+    };
+    const legacy = legacyJob({
+      ...job,
+      draft: { sections: [long, { id: "experience-2", heading: "X", lines: ["a"] }] },
+    });
+    expect(legacy.draft.sections.map((s) => [s.id, s.heading, s.lines.length])).toEqual([
+      ["experience", long.heading, 60],
+      ["experience-2", "", 60],
+      ["experience-3", "", 10],
+      ["experience-2-2", "X", 1],
+    ]);
+    expect(legacy.draft.sections.every((s) => Object.keys(s).sort().join() === "heading,id,lines")).toBe(
+      true,
+    );
+    expect(legacy.resume).toBe(job.resume);
   });
 
   it("sends the posting, resume, keywords, coverage, draft and gap questions with key and aliases", () => {

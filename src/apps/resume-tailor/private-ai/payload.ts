@@ -6,9 +6,9 @@ import type { Answers } from "../draft";
 import { parseResume, type ParsedResume } from "../resume";
 import { tailor, type TailorResult } from "../tailor";
 import { parseTemplate } from "../template";
-import { rolesFromModel, sectionsFromModel } from "./structure";
+import { headerFromModel, resumeEntries, sectionsFromModel, skillsFromModel } from "./structure";
 import { BULLET } from "../terms";
-import type { NewJob, NewQuestion, Role, Section } from "./types";
+import type { NewJob, NewQuestion, ResumeInput, Role, Section } from "./types";
 
 export const LIMITS = {
   jobs: 10,
@@ -21,7 +21,9 @@ export const LIMITS = {
   keywords: 200,
   keyword: 80,
   sections: 30,
-  sectionLines: 60,
+  sectionLines: 200,
+  /** The per-section limit of APIs from before structured sections (see `legacyJob`). */
+  legacySectionLines: 60,
   line: 600,
   heading: 120,
   questions: 40,
@@ -75,8 +77,8 @@ export function rolesOf(parsed: ParsedResume): Role[] {
   });
 }
 
-/** The draft text as sections: ids from the section kind, blank lines dropped, long sections split. */
-export function draftSections(text: string): Section[] {
+/** The draft text as plain sections: ids from the section kind, blank lines dropped, sections over `maxLines` split. */
+export function draftSections(text: string, maxLines: number = LIMITS.sectionLines): Section[] {
   const parsed = parseResume(text);
   const used = new Map<string, number>();
   const id = (base: string) => {
@@ -92,11 +94,11 @@ export function draftSections(text: string): Section[] {
       .filter(Boolean);
     const base = s.kind === "header" ? "header" : s.kind;
     if (lines.length === 0 && !s.heading) continue;
-    for (let i = 0; i === 0 || i < lines.length; i += LIMITS.sectionLines) {
+    for (let i = 0; i === 0 || i < lines.length; i += maxLines) {
       out.push({
         id: id(base),
         heading: i === 0 ? clip(s.heading, LIMITS.heading) : "",
-        lines: lines.slice(i, i + LIMITS.sectionLines),
+        lines: lines.slice(i, i + maxLines),
       });
     }
   }
@@ -146,24 +148,62 @@ export function buildNewJob({ resume, posting, result, answers = {}, company, ti
   const labels = (items: { keyword: { label: string } }[]) =>
     items.slice(0, LIMITS.keywords).map((i) => clip(i.keyword.label, LIMITS.keyword));
   const jobTitle = (title ?? "").trim() || result.keywords.title || "";
+  const text = clip(resume.trim(), LIMITS.resume);
+  let resumeInput: ResumeInput;
+  let sections: Section[];
+  if (parsed.markdown) {
+    // Template input: the resume's entries (with ids), skills and header, and the draft as
+    // structured sections whose entries reference those ids.
+    const model = parseTemplate(resume).resume;
+    const { roles, projects, education } = resumeEntries(model);
+    resumeInput = {
+      text,
+      roles,
+      projects,
+      education,
+      skills: skillsFromModel(model),
+      header: headerFromModel(model),
+    };
+    sections = sectionsFromModel(parseTemplate(result.draft.text).resume, model);
+  } else {
+    resumeInput = { text, roles: rolesOf(parsed) };
+    sections = draftSections(result.draft.text);
+  }
   return {
     ...(company?.trim() ? { company: clip(company.trim(), LIMITS.text) } : {}),
     ...(jobTitle ? { title: clip(jobTitle, LIMITS.text) } : {}),
     posting: clip(posting.trim(), LIMITS.posting),
-    resume: {
-      text: clip(resume.trim(), LIMITS.resume),
-      roles: parsed.markdown ? rolesFromModel(parseTemplate(resume).resume, LIMITS.roles) : rolesOf(parsed),
-    },
+    resume: resumeInput,
     keywords: { matched: labels(result.coverage.covered), missing: labels(result.coverage.missing) },
     coverage: { score: result.coverage.score, draftScore: result.draftCoverage.score },
-    // Template input: the draft is template markdown, sent as plain lines in model order.
-    draft: {
-      sections: parsed.markdown
-        ? sectionsFromModel(parseTemplate(result.draft.text).resume)
-        : draftSections(result.draft.text),
-    },
+    draft: { sections },
     questions,
   };
+}
+
+/**
+ * The same job for an API from before structured sections, which takes plain
+ * sections of at most 60 lines. It ignores the new resume fields, so only the
+ * draft changes: each section's (derived) lines, split as that API needs.
+ */
+export function legacyJob(job: NewJob): NewJob {
+  const used = new Set<string>();
+  const unique = (base: string) => {
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base.slice(0, 36)}-${n}`;
+    used.add(id);
+    return id;
+  };
+  const max = LIMITS.legacySectionLines;
+  const sections: Section[] = [];
+  for (const s of job.draft.sections)
+    for (let i = 0; i === 0 || i < s.lines.length; i += max)
+      sections.push({
+        id: unique(s.id),
+        heading: i === 0 ? s.heading : "",
+        lines: s.lines.slice(i, i + max),
+      });
+  return { ...job, draft: { sections: sections.slice(0, LIMITS.sections) } };
 }
 
 /** A posting pasted in the batch form, run through the same keyword step against the saved resume. */

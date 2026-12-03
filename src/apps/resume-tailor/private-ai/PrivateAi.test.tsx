@@ -5,10 +5,11 @@ import { SAMPLE_POSTING, SAMPLE_RESUME, SAMPLE_TEMPLATE } from "../sample";
 import { parseTemplate } from "../template";
 import { tailor } from "../tailor";
 import { makeApi } from "./api";
+import { buildNewJob } from "./payload";
 import { sectionsFromModel } from "./structure";
 import { detail, fact, mockApi, question, status, summary, version } from "./mockApi";
 import PrivateAi from "./PrivateAi";
-import type { AiStatus, JobDetail } from "./types";
+import type { AiStatus, JobDetail, NewJob } from "./types";
 import { useAiStatus } from "./useAiStatus";
 
 const source = {
@@ -274,7 +275,8 @@ describe("questions inbox", () => {
   it("shows a badge and answers for this job only", async () => {
     const api = setup();
     renderAi();
-    expect(await screen.findByRole("button", { name: /^Questions\W+1 waiting$/ })).toBeInTheDocument();
+    // An API without openQuestions: the badge falls back to jobs waiting for answers.
+    expect(await screen.findByRole("button", { name: /^Questions\W+1 open$/ })).toBeInTheDocument();
     await open("Questions");
     const q1 = (await screen.findByText("Have you used PostgreSQL?", { selector: "p" })).closest("li")!;
     fireEvent.click(within(q1).getByLabelText("Yes"));
@@ -286,6 +288,14 @@ describe("questions inbox", () => {
       answers: [{ id: "q1", has: true, text: "3 years", save: false }],
     });
     expect(api.of("POST", "jobs/j_q/answers")[0]!.token).toBe("tok-1");
+  });
+
+  it("counts open questions, not jobs, when the API reports them", async () => {
+    mockApi({
+      "GET status": () => status({ counts: { needs_answers: 1 }, openQuestions: 3 }),
+    });
+    renderAi();
+    expect(await screen.findByRole("button", { name: /^Questions\W+3 open$/ })).toBeInTheDocument();
   });
 
   it("shows saved-context answers with an Override", async () => {
@@ -420,6 +430,66 @@ describe("job detail", () => {
     expect(blobs.at(-1)?.type).toBe("application/pdf");
   });
 
+  it("shows entry warnings in plain words and styles structured lines by kind", async () => {
+    const v2 = version(2);
+    setup({
+      "GET jobs/j_r": () => ({
+        job: readyJob({
+          versions: [
+            version(1),
+            {
+              ...v2,
+              result: {
+                ...v2.result,
+                sections: [
+                  {
+                    id: "experience",
+                    heading: "Experience",
+                    lines: ["Acme | Engineer", "2021-2024", "- Built things."],
+                    kinds: ["entry", "dates", "bullet"],
+                    intro: [],
+                    skills: [],
+                    entries: [
+                      {
+                        ref: "acme",
+                        heading: "Acme | Engineer",
+                        dates: "2021-2024",
+                        bullets: ["Built things."],
+                        groups: [],
+                      },
+                    ],
+                  },
+                ],
+              },
+              warnings: [
+                {
+                  kind: "entry_changed",
+                  value: "Acme",
+                  sectionId: "experience",
+                  note: "heading: Engineer; dates: 2020-2024; group: Infra",
+                },
+                {
+                  kind: "entry_unknown",
+                  value: "Made Up Corp",
+                  sectionId: "experience",
+                  note: "not in the resume",
+                },
+              ],
+            },
+          ],
+        }),
+      }),
+    });
+    await openJob();
+    expect(screen.getByText("An entry's heading, dates or groups changed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/heading lost "Engineer"; dates were "2020-2024"; group "Infra" isn't in your resume/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("An entry that isn't in your resume")).toBeInTheDocument();
+    expect(screen.getByText("Acme | Engineer", { selector: "p" })).toHaveAttribute("data-kind", "entry");
+    expect(screen.getByText("2021-2024", { selector: "p" })).toHaveAttribute("data-kind", "dates");
+  });
+
   it("makes an older version current and shows a per-section diff", async () => {
     const api = setup({
       "POST jobs/j_r/versions/1/current": () => ({ job: readyJob({ currentVersion: 1 }) }),
@@ -550,5 +620,57 @@ describe("my context", () => {
         text: "4 years",
       }),
     );
+  });
+});
+
+describe("creating jobs on an API from before structured sections", () => {
+  const job = buildNewJob({
+    resume: SAMPLE_TEMPLATE,
+    posting: SAMPLE_POSTING,
+    result: tailor(SAMPLE_TEMPLATE, SAMPLE_POSTING),
+  });
+  const long = {
+    ...job,
+    draft: {
+      sections: job.draft.sections.map((s) =>
+        s.id === "experience" ? { ...s, lines: Array.from({ length: 70 }, (_, i) => `- b${i}`) } : s,
+      ),
+    },
+  };
+
+  it("sends the structured job once when the API takes it", async () => {
+    const api = mockApi({ "POST jobs": () => [201, { jobs: [summary()] }] });
+    await makeApi("").createJobs([long]);
+    expect(api.of("POST", "jobs")).toHaveLength(1);
+    const sent = (api.of("POST", "jobs")[0]!.body as { jobs: NewJob[] }).jobs[0]!;
+    expect(sent.resume.header?.email).toBe("jordan.avery@example.com");
+    expect(sent.draft.sections.find((s) => s.id === "experience")!.entries!.length).toBeGreaterThan(0);
+  });
+
+  it("resends in the old shape (60-line sections) when the old line limit refuses it", async () => {
+    let n = 0;
+    const api = mockApi({
+      "POST jobs": () =>
+        n++ === 0
+          ? [413, { error: "input_too_large", field: "jobs[0].draft.sections[3].lines", max: 60 }]
+          : [201, { jobs: [summary()] }],
+    });
+    const res = await makeApi("").createJobs([long]);
+    expect(res.jobs).toHaveLength(1);
+    const [, second] = api.of("POST", "jobs");
+    const sections = (second!.body as { jobs: NewJob[] }).jobs[0]!.draft.sections;
+    expect(sections.every((s) => s.lines.length <= 60 && s.entries === undefined)).toBe(true);
+    expect(sections.map((s) => s.id)).toContain("experience-2");
+  });
+
+  it("does not retry other refusals", async () => {
+    const api = mockApi({
+      "POST jobs": () => [
+        413,
+        { error: "input_too_large", field: "jobs[0].draft.sections[3].lines", max: 200 },
+      ],
+    });
+    await expect(makeApi("").createJobs([long])).rejects.toMatchObject({ status: 413 });
+    expect(api.of("POST", "jobs")).toHaveLength(1);
   });
 });
