@@ -228,7 +228,7 @@ export async function sendJson<T>(
 
 /**
  * GET /api/apps/loops/view (docs/api-contract.md, `loops`): the ops hub's work
- * view for the private Loops & queue app. Four answers:
+ * view (private build only). Four answers:
  *   - 200 with the view (schema 1, plus the API's `stale` flag): `{ missing: false, body }`;
  *     the caller validates `body` (it stays `unknown` here).
  *   - 200 `{ schema: 1, missing: true }` (the hub hasn't written it yet): `{ missing: true }`.
