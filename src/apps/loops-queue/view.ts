@@ -13,7 +13,10 @@ export type QueueMode = "off" | "shadow" | "live";
 export type JobStatus = "queued" | "leased" | "running" | "done" | "failed" | "dead" | "parked";
 export type LoopState = "idle" | "running" | "disabled";
 export type StepState = "done" | "active" | "todo" | "skipped" | "failed";
-export type Outcome = "deployed" | "failed" | "rolled-back" | "skipped" | "proposed";
+/** The known outcomes, plus `killed` ("killed at step <X>", the hub watchdog) and `other` (any other free text). */
+export type Outcome = "deployed" | "failed" | "rolled-back" | "skipped" | "proposed" | "killed" | "other";
+/** Who approved a build: Ve's own label, the ops hub after its 24 h window, or a standing rule. */
+export type Approval = "ve" | "auto" | "via-policy" | "via-spec" | "via-request";
 
 export interface Job {
   id: string;
@@ -48,6 +51,7 @@ export interface CurrentRun {
   step: string;
   steps: Step[];
   startedAt: string | null;
+  approval: Approval | null;
 }
 
 export interface Alert {
@@ -75,6 +79,9 @@ export interface RecentRun {
   title: string;
   url: string | null;
   outcome: Outcome;
+  /** The producer's outcome text as sent ("killed at step ci"). */
+  outcomeText: string;
+  approval: Approval | null;
   startedAt: string | null;
   endedAt: string | null;
   durationSec: number | null;
@@ -92,7 +99,8 @@ export interface FeedEvent {
 }
 
 export type InboxKind = "failed" | "review" | "input" | "deploy-uncertain";
-export type InboxAction = "retry" | "close" | "approve" | "approve-note" | "answer" | "continue" | "rollback";
+export type InboxAction =
+  "retry" | "close" | "approve" | "approve-note" | "answer" | "continue" | "rollback" | "hold";
 
 export interface InboxOption {
   action: InboxAction;
@@ -114,6 +122,8 @@ export interface InboxItem {
   /** "nothing", "this loop's deploys", or whatever the hub wrote. */
   blocking: string;
   options: InboxOption[];
+  /** When the ops hub approves it on its own unless Ve holds it (countdown items only). */
+  autoApproveAt: string | null;
 }
 
 export interface WorkView {
@@ -176,6 +186,19 @@ export function safeUrl(v: unknown): string | null {
 const JOB_STATUSES = ["queued", "leased", "running", "done", "failed", "dead", "parked"] as const;
 const STEP_STATES = ["done", "active", "todo", "skipped", "failed"] as const;
 const OUTCOMES = ["deployed", "failed", "rolled-back", "skipped", "proposed"] as const;
+const APPROVALS = ["ve", "auto", "via-policy", "via-spec", "via-request"] as const;
+
+function approvalOf(v: unknown): Approval | null {
+  return typeof v === "string" && (APPROVALS as readonly string[]).includes(v) ? (v as Approval) : null;
+}
+
+/** Known words map to themselves; "killed at step X" is a failure; other free text shows as sent. */
+export function outcomeOf(v: unknown): Outcome {
+  const text = str(v).trim();
+  if ((OUTCOMES as readonly string[]).includes(text)) return text as Outcome;
+  if (/^killed\b/i.test(text)) return "killed";
+  return text ? "other" : "skipped";
+}
 
 function parseJob(j: Obj, i: number): Job {
   return {
@@ -212,6 +235,7 @@ function parseCurrent(c: unknown): CurrentRun | null {
       at: strOrNull(s.at),
     })),
     startedAt: strOrNull(c.startedAt),
+    approval: approvalOf(c.approval),
   };
 }
 
@@ -256,6 +280,7 @@ const INBOX_ACTIONS = [
   "answer",
   "continue",
   "rollback",
+  "hold",
 ] as const;
 export const TEXT_ACTIONS: readonly InboxAction[] = ["approve-note", "answer"];
 
@@ -284,6 +309,7 @@ function parseInbox(v: unknown): InboxItem[] {
         since: strOrNull(item.since),
         blocking: str(item.blocking, "nothing"),
         options,
+        autoApproveAt: Number.isNaN(Date.parse(str(item.autoApproveAt))) ? null : str(item.autoApproveAt),
       },
     ];
   });
@@ -315,7 +341,9 @@ export function parseView(raw: unknown): WorkView {
       issue: numOrNull(r.issue),
       title: str(r.title, "Untitled"),
       url: safeUrl(r.url),
-      outcome: oneOf(r.outcome, OUTCOMES, "skipped"),
+      outcome: outcomeOf(r.outcome),
+      outcomeText: str(r.outcome).trim(),
+      approval: approvalOf(r.approval),
       startedAt: strOrNull(r.startedAt),
       endedAt: strOrNull(r.endedAt),
       durationSec: numOrNull(r.durationSec),
@@ -607,7 +635,40 @@ export const ACTION_LABEL: Record<InboxAction, string> = {
   answer: "Answer",
   continue: "Continue",
   rollback: "Roll back",
+  hold: "Hold",
 };
+
+/** The approval tag. `auto` is the ops hub's, never Ve's. */
+export const APPROVAL_LABEL: Record<Approval, { word: string; title: string }> = {
+  ve: { word: "you", title: "Approved by you" },
+  auto: {
+    word: "auto (no objection)",
+    title: "Approved by the ops hub after 24 h with no hold, not by you",
+  },
+  "via-policy": { word: "policy", title: "Approved by the loop's standing policy, not by you" },
+  "via-spec": { word: "spec", title: "Part of a spec you approved" },
+  "via-request": { word: "request", title: "Part of a request you filed" },
+};
+
+/** "Builds automatically in 23 h unless you hold it", or null when the time is unusable. */
+export function autoApproveText(iso: string | null, now: number): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  const min = Math.floor((t - now) / 60_000);
+  const when = min < 1 ? "any minute now" : min < 60 ? `in ${min} min` : `in ${Math.floor(min / 60)} h`;
+  return `Builds automatically ${when} unless you hold it`;
+}
+
+/** Local time for a countdown: "14:05" today, "Fri 14:05" on another day. */
+export function formatWhen(iso: string, now: number): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const clock = formatClock(iso);
+  return d.toDateString() === new Date(now).toDateString()
+    ? clock
+    : `${d.toLocaleDateString([], { weekday: "short" })} ${clock}`;
+}
 
 /** These change something that can't be taken back with one click, so they ask first. */
 export function isDestructive(action: InboxAction): boolean {
@@ -618,6 +679,9 @@ export function isDestructive(action: InboxAction): boolean {
 const FORWARD: readonly InboxAction[] = ["approve", "retry", "continue", "answer", "approve-note"];
 
 export function primaryOption(options: InboxOption[]): InboxOption | undefined {
+  // On a countdown item the hub offers Hold first: the default is to build, so holding is the choice.
+  const hold = options.find((o) => o.action === "hold");
+  if (hold) return hold;
   return options.find((o) => FORWARD.includes(o.action) && !isDestructive(o.action));
 }
 

@@ -6,11 +6,13 @@ import {
   ACTION_TEXT_MAX,
   ACTION_WAIT_MS,
   ageMs,
+  autoApproveText,
   blockingText,
   blocksSomething,
   confirmText,
   describeActionError,
   formatAge,
+  formatWhen,
   isDestructive,
   KIND_LABEL,
   primaryOption,
@@ -45,6 +47,11 @@ const TONE: Record<InboxItem["kind"], "bad" | "warn" | "muted"> = {
   review: "muted",
 };
 
+const APPLIED_TEXT: Partial<Record<InboxOption["action"], string>> = {
+  hold: "held. It won't build unless you approve it.",
+  close: "closed on GitHub.",
+};
+
 function waitedFor(since: string | null, now: number): string {
   if (!since) return "";
   const age = formatAge(ageMs(since, now));
@@ -59,7 +66,7 @@ function StatusLine({ phase }: { phase: Phase }) {
     case "applied":
       return (
         <>
-          <strong>Done:</strong> back in the queue.
+          <strong>Done:</strong> {APPLIED_TEXT[phase.option.action] ?? "back in the queue."}
         </>
       );
     case "rejected":
@@ -109,6 +116,7 @@ export function InboxCard({
       {item.issue !== null && <span className="num">#{item.issue}</span>} {item.title}
     </>
   );
+  const countdown = gone ? null : autoApproveText(item.autoApproveAt, now);
   const status = phase.k === "idle" || phase.k === "write" || phase.k === "confirm" ? null : phase;
 
   return (
@@ -152,6 +160,16 @@ export function InboxCard({
       </h3>
 
       {item.question && <p className="lq-ask__question">{item.question}</p>}
+
+      {countdown && item.autoApproveAt && (
+        <p className="lq-ask__auto" data-testid="lq-ask-auto">
+          {countdown} (
+          <time dateTime={item.autoApproveAt} title={new Date(item.autoApproveAt).toLocaleString()}>
+            {formatWhen(item.autoApproveAt, now)}
+          </time>
+          ).
+        </p>
+      )}
 
       <p className="lq-ask__blocks" data-blocking={blocksSomething(item) || undefined}>
         {blockingText(item)}

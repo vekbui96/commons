@@ -1,3 +1,4 @@
+import { ApprovalTag } from "./History";
 import {
   ageMs,
   formatAge,
@@ -58,7 +59,8 @@ function Running({ run, now }: { run: CurrentRun; now: number }) {
           </a>
         ) : (
           label
-        )}
+        )}{" "}
+        <ApprovalTag approval={run.approval} />
       </p>
       <StepTracker steps={steps} />
       <p className="lq-run__status" data-testid="lq-run-status">

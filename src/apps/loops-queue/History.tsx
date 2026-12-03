@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Button } from "@/ui";
 import {
   ageMs,
+  APPROVAL_LABEL,
   formatAge,
   formatClock,
   formatCost,
   formatDuration,
   formatModel,
   shortRepo,
+  type Approval,
   type FeedEvent,
   type Outcome,
   type RecentRun,
@@ -19,13 +21,32 @@ const OUTCOME: Record<Outcome, { word: string; mark: string; tone: "ok" | "bad" 
   "rolled-back": { word: "Rolled back", mark: "↶", tone: "warn" },
   skipped: { word: "Skipped", mark: "–", tone: "muted" },
   proposed: { word: "Proposed", mark: "+", tone: "muted" },
+  killed: { word: "Killed", mark: "×", tone: "bad" },
+  other: { word: "Ended", mark: "·", tone: "muted" },
 };
 
-export function OutcomeBadge({ outcome }: { outcome: Outcome }) {
+/** Free-text outcomes ("killed at step ci") show as sent, with a capital first letter. */
+export function OutcomeBadge({ outcome, text = "" }: { outcome: Outcome; text?: string }) {
   const o = OUTCOME[outcome];
+  const word =
+    (outcome === "killed" || outcome === "other") && text
+      ? text.charAt(0).toUpperCase() + text.slice(1)
+      : o.word;
   return (
-    <span className="lq-outcome" data-tone={o.tone}>
-      <span aria-hidden="true">{o.mark}</span> {o.word}
+    <span className="lq-outcome" data-tone={o.tone} data-outcome={outcome}>
+      <span aria-hidden="true">{o.mark}</span> {word}
+    </span>
+  );
+}
+
+/** Who approved it. `auto` reads "auto (no objection)", never as Ve's approval. */
+export function ApprovalTag({ approval }: { approval: Approval | null }) {
+  if (!approval) return null;
+  const a = APPROVAL_LABEL[approval];
+  return (
+    <span className="lq-tag lq-approval" data-approval={approval} title={a.title} data-testid="lq-approval">
+      <span className="visually-hidden">Approval: </span>
+      {a.word}
     </span>
   );
 }
@@ -59,7 +80,7 @@ export function RecentRuns({ runs, now }: { runs: RecentRun[]; now: number }) {
           return (
             <tr key={`${r.runId}:${r.issue ?? i}`}>
               <td data-label="Outcome">
-                <OutcomeBadge outcome={r.outcome} />
+                <OutcomeBadge outcome={r.outcome} text={r.outcomeText} />
               </td>
               <td data-label="Issue" className="lq-runs__title">
                 {r.url ? (
@@ -68,7 +89,8 @@ export function RecentRuns({ runs, now }: { runs: RecentRun[]; now: number }) {
                   </a>
                 ) : (
                   title
-                )}
+                )}{" "}
+                <ApprovalTag approval={r.approval} />
               </td>
               <td data-label="Loop">{r.loop}</td>
               <td data-label="Ended">

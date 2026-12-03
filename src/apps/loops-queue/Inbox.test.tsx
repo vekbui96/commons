@@ -51,8 +51,8 @@ describe("inbox", () => {
   it("lists what waits on Ve at the top of the page, with kind, link, question and what it blocks", () => {
     render(<WorkViewScreen view={parseView(sampleView(Date.now()))} />);
     const inbox = screen.getByTestId("lq-inbox");
-    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Waiting on you3");
-    expect(within(inbox).getAllByTestId("lq-ask")).toHaveLength(3);
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Waiting on you5");
+    expect(within(inbox).getAllByTestId("lq-ask")).toHaveLength(5);
     const deploy = card(214);
     expect(deploy.getByText("Deploy check")).toBeInTheDocument();
     expect(deploy.getByText("Pauses portfolio deploys")).toBeInTheDocument();
@@ -63,6 +63,32 @@ describe("inbox", () => {
     expect(deploy.getByText(/waiting for 1 h/)).toBeInTheDocument();
     expect(card(59).getByText("Blocks nothing")).toBeInTheDocument();
     expect(card(377).getByText("Review")).toBeInTheDocument();
+  });
+
+  it("renders a countdown item's options in the hub's order, Hold first, and sends hold", async () => {
+    const fn = stubApi([202, { requestId: "r-h" }], [[200, { status: "applied", detail: "" }]]);
+    render(<Inbox items={items()} now={Date.now()} base="" />);
+    const c = card(221);
+    expect(c.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Hold",
+      "Approve now",
+      "Approve with a note",
+      "Close",
+    ]);
+    expect(c.getByTestId("lq-ask-auto")).toHaveTextContent(
+      /^Builds automatically in 23 h unless you hold it \(.+\)\.$/,
+    );
+    await userEvent.setup().click(c.getByRole("button", { name: "Hold" }));
+    expect(posted(fn)).toEqual({ inboxId: "inb_auto221", action: "hold" });
+    expect(await c.findByText(/won't build unless you approve it/)).toBeInTheDocument();
+  });
+
+  it("uses the hub's label for an auto-stopped approve, with no countdown", () => {
+    render(<Inbox items={items()} now={Date.now()} base="" />);
+    const c = card(218);
+    expect(c.getAllByRole("button").map((b) => b.textContent)).toEqual(["Approve (as yours)", "Close"]);
+    expect(c.queryByTestId("lq-ask-auto")).toBeNull();
+    expect(card(377).queryByTestId("lq-ask-auto")).toBeNull();
   });
 
   it("shows the empty state", () => {
@@ -180,7 +206,7 @@ describe("inbox", () => {
     await userEvent.setup().click(c.getByRole("button", { name: "Retry" }));
     await c.findByText(/back in the queue/);
     rerender(<Inbox items={all.filter((i) => i.id !== "inb_failed59")} now={Date.now()} base="" />);
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Waiting on you2");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Waiting on you4");
     expect(card(59).getByText(/back in the queue/)).toBeInTheDocument();
   });
 

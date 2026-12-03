@@ -104,6 +104,14 @@
   border-style: dashed;
 }
 
+/* Approval: Ve's own is solid; anything approved without him is dashed. */
+.lq-approval {
+  font-weight: var(--weight-regular);
+}
+.lq-approval:not([data-approval="ve"]) {
+  border-style: dashed;
+}
+
 .lq-banner,
 .lq-shadow,
 .lq-needs {
@@ -237,6 +245,12 @@
 .lq-ask__question {
   max-width: 68ch;
   line-height: var(--leading-body);
+}
+
+.lq-ask__auto {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 
 .lq-ask__blocks {

@@ -23,6 +23,11 @@ import {
   pollInterval,
   problemOf,
   safeUrl,
+  APPROVAL_LABEL,
+  autoApproveText,
+  formatWhen,
+  isDestructive,
+  outcomeOf,
   stepLabel,
   stepsFor,
 } from "./view";
@@ -39,6 +44,9 @@ describe("parseView", () => {
     expect(view.loops[0]!.current?.steps).toHaveLength(10);
     expect(view.loops[1]!.needsVe).toBe(true);
     expect(view.recent[0]!.outcome).toBe("rolled-back");
+    expect(view.recent[0]!.approval).toBe("auto");
+    expect(view.loops[0]!.current?.approval).toBe("via-policy");
+    expect(view.loops[1]!.current).toBeNull();
     expect(view.events[3]!.issue).toBeNull(); // issue 0 = none
   });
 
@@ -94,6 +102,7 @@ describe("helpers", () => {
     expect(stepLabel("PR opened")).toBe("PR");
     expect(stepLabel("Something new")).toBe("Something new");
     const steps = stepsFor({
+      approval: null,
       runId: "r",
       mode: "FULL",
       issue: 1,
@@ -158,6 +167,27 @@ describe("helpers", () => {
   });
 });
 
+describe("outcomes and approval", () => {
+  it("reads killed runs as failures and keeps other free text", () => {
+    expect(outcomeOf("killed at step ci")).toBe("killed");
+    expect(outcomeOf("deployed")).toBe("deployed");
+    expect(outcomeOf("parked")).toBe("other");
+    expect(outcomeOf(undefined)).toBe("skipped");
+    const view = parseView(sampleView(NOW));
+    const killed = view.recent.find((r) => r.outcome === "killed")!;
+    expect(killed.outcomeText).toBe("killed at step ci");
+  });
+
+  it("drops approvals it doesn't know and never calls auto Ve's", () => {
+    const raw = sampleView(NOW);
+    const view = parseView({ ...raw, recent: [{ ...raw.recent[0], approval: "boss" }] });
+    expect(view.recent[0]!.approval).toBeNull();
+    expect(APPROVAL_LABEL.auto.word).toBe("auto (no objection)");
+    expect(APPROVAL_LABEL.auto.title).toMatch(/not by you/);
+    expect(APPROVAL_LABEL.ve.word).toBe("you");
+  });
+});
+
 describe("inbox", () => {
   it("reads the inbox and drops items without an id and options it doesn't know", () => {
     const raw = sampleView(NOW);
@@ -175,8 +205,15 @@ describe("inbox", () => {
         },
       ],
     });
-    expect(view.inbox.map((i) => i.id)).toEqual(["inb_deploy214", "inb_failed59", "inb_review377", "inb_x"]);
-    const odd = view.inbox[3]!;
+    expect(view.inbox.map((i) => i.id)).toEqual([
+      "inb_deploy214",
+      "inb_failed59",
+      "inb_review377",
+      "inb_auto221",
+      "inb_stopped218",
+      "inb_x",
+    ]);
+    const odd = view.inbox[5]!;
     expect(odd.kind).toBe("input");
     expect(odd.options).toEqual([{ action: "retry", label: "Retry", needsText: false }]);
     expect(odd.url).toBeNull();
@@ -186,6 +223,39 @@ describe("inbox", () => {
       label: "Retry with a note",
       needsText: true,
     });
+  });
+
+  it("reads hold, the auto-approve time and a hub's own labels", () => {
+    const view = parseView(sampleView(NOW));
+    const auto = view.inbox.find((i) => i.id === "inb_auto221")!;
+    expect(auto.options.map((o) => [o.action, o.label])).toEqual([
+      ["hold", "Hold"],
+      ["approve", "Approve now"],
+      ["approve-note", "Approve with a note"],
+      ["close", "Close"],
+    ]);
+    expect(auto.autoApproveAt).not.toBeNull();
+    expect(primaryOption(auto.options)?.action).toBe("hold");
+    expect(isDestructive("hold")).toBe(false);
+    const stopped = view.inbox.find((i) => i.id === "inb_stopped218")!;
+    expect(stopped.options[0]).toEqual({ action: "approve", label: "Approve (as yours)", needsText: false });
+    expect(stopped.autoApproveAt).toBeNull();
+    expect(view.inbox[0]!.autoApproveAt).toBeNull();
+    const bad = parseView({ ...sampleView(NOW), inbox: [{ id: "a", autoApproveAt: "soon", options: [] }] });
+    expect(bad.inbox[0]!.autoApproveAt).toBeNull();
+  });
+
+  it("words the countdown plainly", () => {
+    const in23h = new Date(NOW + 23 * 3_600_000 + 40 * 60_000).toISOString();
+    expect(autoApproveText(in23h, NOW)).toBe("Builds automatically in 23 h unless you hold it");
+    expect(autoApproveText(new Date(NOW + 25 * 60_000).toISOString(), NOW)).toBe(
+      "Builds automatically in 25 min unless you hold it",
+    );
+    expect(autoApproveText(new Date(NOW - 60_000).toISOString(), NOW)).toBe(
+      "Builds automatically any minute now unless you hold it",
+    );
+    expect(autoApproveText(null, NOW)).toBeNull();
+    expect(formatWhen(new Date(NOW + 2 * 86_400_000).toISOString(), NOW)).toMatch(/^\S+ \d/);
   });
 
   it("treats a hub without an inbox as an empty one", () => {

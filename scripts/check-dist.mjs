@@ -80,6 +80,8 @@ const resumeTailorPrivate = [
 // app, but its labels are checked by name too so a copy into shared code is caught.
 const loopsInbox = [
   { what: 'loops inbox label ("Nothing waiting on you")', needles: ["Nothing waiting on you"] },
+  { what: 'loops auto-approve countdown ("unless you hold it")', needles: ["unless you hold it"] },
+  { what: 'loops approval tag ("auto (no objection)")', needles: ["auto (no objection)"] },
 ];
 
 const items = [

@@ -101,6 +101,18 @@ describe("loops & queue", () => {
     expect(runs.getByText("Opus 5.5")).toBeInTheDocument();
     expect(runs.getByText("$2.40")).toBeInTheDocument();
     expect(runs.getByText("1h 20m")).toBeInTheDocument();
+    // A watchdog kill reads as a failure, with the step as sent.
+    expect(runs.getByText("Killed at step ci").closest(".lq-outcome")).toHaveAttribute("data-tone", "bad");
+    // Who approved each build; the ops hub's auto-approval is never shown as Ve's.
+    const tags = runs.getAllByTestId("lq-approval");
+    expect(tags.map((t) => t.textContent)).toEqual([
+      "Approval: auto (no objection)",
+      "Approval: you",
+      "Approval: policy",
+    ]);
+    expect(tags[0]).toHaveAttribute("title", expect.stringMatching(/not by you/));
+    const cardlens = within(screen.getByRole("article", { name: "cardlens" }));
+    expect(cardlens.getByTestId("lq-approval")).toHaveTextContent("policy");
     expect(screen.getByText("event 11")).toBeInTheDocument();
     expect(screen.queryByText("event 12")).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: "Show all 20" }));
