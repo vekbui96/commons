@@ -65,6 +65,11 @@ export const ERROR_LABELS: Record<JobError, string> = {
   claude_not_logged_in: "Claude isn't logged in on the server.",
   runner_misconfigured: "The runner is misconfigured.",
   runner_failed: "The runner failed.",
+  provider_not_allowed:
+    "Every AI provider this step can use is switched off for private data. Check AI privacy under My context.",
+  provider_off: "The AI providers this step can use are turned off on the server.",
+  provider_unavailable:
+    "The AI provider for this step isn't available right now (not set up, not signed in, unreachable or out of allowance).",
 };
 
 export function errorText(error: string | null): string {

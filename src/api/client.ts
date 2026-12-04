@@ -302,3 +302,90 @@ export async function getLoopsActionStatus(
   const status = o.status === "applied" || o.status === "rejected" ? o.status : "pending";
   return { status, detail: typeof o.detail === "string" ? o.detail : "" };
 }
+
+/** One provider in GET /api/apps/resume-tailor/ai-privacy (docs/api-contract.md, "AI privacy"). */
+export interface AiPrivacyProvider {
+  id: string;
+  label: string;
+  /** The switch: may private resume data go to this provider. Anything but `true` reads as off. */
+  privateData: boolean;
+  /** No switch (Claude: always allowed). */
+  fixed: boolean;
+  /** Turned on in the runner at all (an install setting, not this switch). */
+  enabled: boolean;
+}
+
+export interface AiPrivacyChange {
+  at: string;
+  provider: string;
+  allowed: boolean;
+}
+
+export interface AiPrivacy {
+  /** false: the runner install hasn't created the switch yet (PUT answers 503 policy_not_installed). */
+  installed: boolean;
+  providers: AiPrivacyProvider[];
+  updatedAt: string | null;
+  /** The last changes, newest first. */
+  history: AiPrivacyChange[];
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/**
+ * Normalises an AI privacy answer, failing closed: a switch is on only when
+ * the API says exactly `true`. Throws when the shape isn't usable at all.
+ */
+export function parseAiPrivacy(body: unknown): AiPrivacy {
+  if (!isObject(body) || !Array.isArray(body.providers)) throw new Error("not an AI privacy answer");
+  const providers = body.providers.filter(isObject).flatMap((p): AiPrivacyProvider[] =>
+    typeof p.id === "string" && p.id
+      ? [
+          {
+            id: p.id,
+            label: typeof p.label === "string" && p.label ? p.label : p.id,
+            privateData: p.privateData === true,
+            fixed: p.fixed === true,
+            enabled: p.enabled === true,
+          },
+        ]
+      : [],
+  );
+  const history = (Array.isArray(body.history) ? body.history : [])
+    .filter(isObject)
+    .flatMap((h): AiPrivacyChange[] =>
+      typeof h.at === "string" && typeof h.provider === "string" && typeof h.allowed === "boolean"
+        ? [{ at: h.at, provider: h.provider, allowed: h.allowed }]
+        : [],
+    );
+  return {
+    installed: body.installed === true,
+    providers,
+    updatedAt: typeof body.updatedAt === "string" ? body.updatedAt : null,
+    history,
+  };
+}
+
+/** GET /api/apps/resume-tailor/ai-privacy: each provider's private-data switch (private origin, owner only). */
+export async function getResumeAiPrivacy(base: string | null = API_BASE): Promise<AiPrivacy> {
+  return parseAiPrivacy(await getJson<unknown>(appApiUrl("resume-tailor", "ai-privacy", base)));
+}
+
+/**
+ * PUT /api/apps/resume-tailor/ai-privacy/<provider> `{ allowed }` (CSRF token, audited).
+ * Errors come back as ApiError: 404 `not_found`, 409 `provider_fixed`,
+ * 503 `policy_not_installed`, 500 `policy_write_failed`, 400 `bad_request`.
+ */
+export async function setResumeAiPrivacy(
+  provider: string,
+  allowed: boolean,
+  base: string | null = API_BASE,
+): Promise<AiPrivacy & { changed: boolean }> {
+  const body = await sendJson<unknown>(
+    appApiUrl("resume-tailor", `ai-privacy/${encodeURIComponent(provider)}`, base),
+    "PUT",
+    { allowed },
+    base,
+  );
+  return { ...parseAiPrivacy(body), changed: isObject(body) && body.changed === true };
+}

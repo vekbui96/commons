@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { API_BASE } from "@/api/client";
 import { NeedsApi, Toast, useToast } from "@/ui";
+import { AiPrivacySection } from "./AiPrivacy";
 import { ApiContext, makeApi } from "./api";
 import { ContextView } from "./ContextView";
 import { JobsView } from "./JobsView";
@@ -163,7 +164,10 @@ export default function PrivateAi({ tailorView, source, base = API_BASE }: Priva
               />
             )}
             {view === "context" && (
-              <ContextView changeSeq={changeSeq} onOpenJob={openJob} onToast={onToast} />
+              <>
+                <ContextView changeSeq={changeSeq} onOpenJob={openJob} onToast={onToast} />
+                <AiPrivacySection onToast={onToast} />
+              </>
             )}
           </NeedsApi>
         )}

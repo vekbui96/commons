@@ -4,7 +4,15 @@
  * token from /api/session).
  */
 import { createContext, useContext } from "react";
-import { API_BASE, ApiError, apiUrl, getJson, sendJson } from "@/api/client";
+import {
+  API_BASE,
+  ApiError,
+  apiUrl,
+  getJson,
+  getResumeAiPrivacy,
+  sendJson,
+  setResumeAiPrivacy,
+} from "@/api/client";
 import type {
   AiStatus,
   AnswerInput,
@@ -90,6 +98,8 @@ export function makeApi(base: string | null) {
     patchFact: (id: string, patch: { topic?: string; aliases?: string[]; has?: boolean; text?: string }) =>
       send<{ fact: Fact }>(`facts/${encodeURIComponent(id)}`, "PATCH", patch).then((r) => r.fact),
     deleteFact: (id: string) => send<object>(`facts/${encodeURIComponent(id)}`, "DELETE"),
+    aiPrivacy: () => getResumeAiPrivacy(base),
+    setAiPrivacy: (provider: string, allowed: boolean) => setResumeAiPrivacy(provider, allowed, base),
   };
 }
 
@@ -122,6 +132,12 @@ export function errorMessage(err: unknown): string {
         return "Not found. It may have been deleted.";
       case "origin_not_allowed":
         return "This only works from the private site.";
+      case "policy_not_installed":
+        return "The switch isn't set up on the server yet. Run the runner install first.";
+      case "policy_write_failed":
+        return "The switch couldn't be saved on the server. Nothing changed.";
+      case "provider_fixed":
+        return "That provider has no switch.";
     }
     return `The request failed (${err.status}).`;
   }

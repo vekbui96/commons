@@ -25,7 +25,10 @@ export type JobError =
   | "invalid_job"
   | "claude_not_logged_in"
   | "runner_misconfigured"
-  | "runner_failed";
+  | "runner_failed"
+  | "provider_not_allowed"
+  | "provider_off"
+  | "provider_unavailable";
 
 export interface Role {
   /** `^[A-Za-z0-9_-]{1,40}$`, unique across roles, projects and education; what an entry's `ref` names. */

@@ -9,6 +9,8 @@ import {
   checkReachable,
   getHealth,
   getLoopsView,
+  getResumeAiPrivacy,
+  setResumeAiPrivacy,
   getLoopsActionStatus,
   postLoopsAction,
   ACTION_HEADER,
@@ -255,5 +257,67 @@ describe("loop actions", () => {
     await expect(getLoopsActionStatus("r-2", "")).resolves.toEqual({ status: "pending", detail: "" });
     stub(() => [200, { status: "weird" }]);
     await expect(getLoopsActionStatus("r-2", "")).resolves.toEqual({ status: "pending", detail: "" });
+  });
+});
+
+describe("resume tailor AI privacy", () => {
+  afterEach(() => resetSession());
+
+  const answer = {
+    ok: true,
+    installed: true,
+    providers: [
+      { id: "claude", label: "Claude (Anthropic)", privateData: true, fixed: true, enabled: true },
+      { id: "codex", label: "Codex (OpenAI)", privateData: false, fixed: false, enabled: true },
+      { id: "ollama", label: "Ollama (local model)", privateData: "yes", fixed: false, enabled: false },
+    ],
+    updatedAt: "2026-12-04T19:00:00.000Z",
+    history: [{ at: "2026-12-04T19:00:00.000Z", provider: "codex", allowed: false, requestId: "r" }],
+  };
+
+  function stub(reply: [number, unknown]) {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/session")
+        return Promise.resolve(new Response(JSON.stringify({ ok: true, login: "me", csrfToken: "t" })));
+      return Promise.resolve(new Response(JSON.stringify(reply[1]), { status: reply[0] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("reads the switches, failing closed on anything but true", async () => {
+    const fetchMock = stub([200, answer]);
+    const privacy = await getResumeAiPrivacy("");
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/apps/resume-tailor/ai-privacy");
+    expect(privacy.installed).toBe(true);
+    expect(privacy.providers.map((p) => [p.id, p.privateData])).toEqual([
+      ["claude", true],
+      ["codex", false],
+      ["ollama", false],
+    ]);
+    expect(privacy.history).toEqual([{ at: "2026-12-04T19:00:00.000Z", provider: "codex", allowed: false }]);
+  });
+
+  it("throws ApiError for a 404 (API not deployed yet) and an Error for a junk body", async () => {
+    stub([404, { ok: false, error: "not_found" }]);
+    await expect(getResumeAiPrivacy("")).rejects.toMatchObject({ status: 404, code: "not_found" });
+    stub([200, { ok: true }]);
+    await expect(getResumeAiPrivacy("")).rejects.toThrow("not an AI privacy answer");
+  });
+
+  it("puts exactly { allowed } with the session token", async () => {
+    const fetchMock = stub([200, { ...answer, changed: true }]);
+    const result = await setResumeAiPrivacy("codex", true, "");
+    expect(result.changed).toBe(true);
+    const [url, init] = fetchMock.mock.calls.at(-1)! as [string, RequestInit];
+    expect(url).toBe("/api/apps/resume-tailor/ai-privacy/codex");
+    expect(init.method).toBe("PUT");
+    expect((init.headers as Record<string, string>)[TOKEN_HEADER]).toBe("t");
+    expect(JSON.parse(init.body as string)).toEqual({ allowed: true });
+    stub([503, { ok: false, error: "policy_not_installed" }]);
+    await expect(setResumeAiPrivacy("codex", true, "")).rejects.toMatchObject({
+      status: 503,
+      code: "policy_not_installed",
+    });
   });
 });
