@@ -303,7 +303,7 @@ export async function getLoopsActionStatus(
   return { status, detail: typeof o.detail === "string" ? o.detail : "" };
 }
 
-/** One provider in GET /api/apps/resume-tailor/ai-privacy (docs/api-contract.md, "AI privacy"). */
+/** One provider in the resume tailor's GET ai-privacy answer (docs/api-contract.md, "AI privacy"). */
 export interface AiPrivacyProvider {
   id: string;
   label: string;
@@ -366,13 +366,13 @@ export function parseAiPrivacy(body: unknown): AiPrivacy {
   };
 }
 
-/** GET /api/apps/resume-tailor/ai-privacy: each provider's private-data switch (private origin, owner only). */
+/** GET ai-privacy under the resume tailor's app prefix: each provider's private-data switch (private origin, owner only). */
 export async function getResumeAiPrivacy(base: string | null = API_BASE): Promise<AiPrivacy> {
   return parseAiPrivacy(await getJson<unknown>(appApiUrl("resume-tailor", "ai-privacy", base)));
 }
 
 /**
- * PUT /api/apps/resume-tailor/ai-privacy/<provider> `{ allowed }` (CSRF token, audited).
+ * PUT ai-privacy/<provider> under the resume tailor's app prefix, `{ allowed }` (CSRF token, audited).
  * Errors come back as ApiError: 404 `not_found`, 409 `provider_fixed`,
  * 503 `policy_not_installed`, 500 `policy_write_failed`, 400 `bad_request`.
  */
