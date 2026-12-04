@@ -6,3 +6,5 @@ data
 .claude/worktrees
 # Byte-identical copy of D:\hub\docs\ops-hub-contract.md (the hub owns its format)
 docs/ops-hub-contract.md
+# The innovation loop (kit-owned files stay byte-identical to the kit; not app code)
+innovation

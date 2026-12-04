@@ -8,7 +8,7 @@ import commons from "./eslint/app-boundaries.js";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "node_modules", ".claude/worktrees"],
+    ignores: ["dist", "coverage", "node_modules", ".claude/worktrees", "innovation"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
