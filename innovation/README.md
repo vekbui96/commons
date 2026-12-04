@@ -31,7 +31,7 @@ precheck, the clones) runs once in PowerShell; then it starts **one headless `cl
 reduced token, each with a prompt naming its one job and only the [`LOOP.md`](LOOP.md) sections it needs, and
 its own model, turn cap and time limit from [`sessions.json`](sessions.json). Each run:
 
-1. **Phase A (build), up to `-MaxBuilds` (default 2) plans, one session each, strictly one after another.**
+1. **Phase A (build), up to `-MaxBuilds` (default 3) plans, one session each, strictly one after another.**
    Takes the oldest open `loop:proposal` + `loop:commons` + `approved` issue whose approval really came from
    you (`check-approval.ps1`, against the issue's event history) and is not held (`/hold` or `loop:hold`).
    Builds the ticked parts on `loop/<issue>-<slug>` (one PR per repo, commons-api first), runs
@@ -129,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File D:\projects\commons\innovation\run-loop
 | ------------------------------------- | -------------------------------- | ----------------------------- | ------------------------------------------------------------------- |
 | `innovation-loop-commons`         | SERVER-PC\VeBui, reduced token  | none (started by the watcher / queue) | `run-loop.ps1` from this checkout                        |
 | `innovation-loop-commons-deploy`  | SERVER-PC\VeBui, **highest**    | none (started on demand)      | `C:\ProgramData\innovation-loop-commons\bin\elevated-task.ps1`  |
-| `innovation-loop-watch` (shared)      | SERVER-PC\VeBui, S4U            | every 10 min                  | starts this loop's task when you approve a plan or a feedback batch waits (no refill) |
+| `innovation-loop-watch` (shared)      | SERVER-PC\VeBui, S4U            | every 5 min                   | starts this loop's task when you approve a plan or a feedback batch waits (no refill) |
 
 The loop task reads the scripts, `LOOP.md` and `FOCUS.md` from **this checkout**: keep it on `main` and
 `git pull` to update the loop. The elevated task runs an **admin-only copy** of `lib.ps1`,

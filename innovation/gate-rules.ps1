@@ -570,7 +570,7 @@ function Get-SessionModel {
 # deployed | skipped | failed | rolled-back | unknown). A skipped build (the server rule, or the approval no
 # longer valid) does not count toward MaxBuilds; any outcome but deployed or skipped ends Phase A.
 function Get-NextBuildDecision {
-    param([int[]]$Buildable = @(), [object[]]$Done = @(), [int]$MaxBuilds = 2, [double]$RemainingMinutes = 0,
+    param([int[]]$Buildable = @(), [object[]]$Done = @(), [int]$MaxBuilds = 3, [double]$RemainingMinutes = 0,
         [int]$NextBuildMinMinutes = 120, [int]$FirstBuildMinMinutes = 60, [int]$MaxSkips = 2)
     $done = @($Done | Where-Object { $_ })
     $stop = { param([string]$Why) [pscustomobject]@{ Start = $false; Issue = 0; Reason = $Why } }

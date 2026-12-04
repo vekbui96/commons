@@ -49,7 +49,7 @@
 .PARAMETER SelfTest
   Only check the elevated deploy task from THIS process: installed, copy current, selftest round trip.
 .PARAMETER MaxBuilds
-  At most this many approved issues are built per run (default 2, range 1-5), one session each, strictly one
+  At most this many approved issues are built per run (default 3, range 1-5), one session each, strictly one
   after another. At most one server deploy happens per run.
 .PARAMETER NextBuildMinMinutes
   Minutes that must remain before the run's deadline (start + TimeoutMinutes) for another build session to
@@ -74,10 +74,12 @@ param(
     [switch]$ProposeOnly,
     [switch]$DryRun,
     [switch]$SelfTest,
-    [ValidateRange(1, 5)][int]$MaxBuilds = 2,
+    [ValidateRange(1, 5)][int]$MaxBuilds = 3,
     [int]$NextBuildMinMinutes = 120,
     [int]$MaxTurns = 0,
-    [int]$TimeoutMinutes = 240,
+    # 360 (was 240 with MaxBuilds 2): a third build may start up to 240 min in (NextBuildMinMinutes 120 left);
+    # lock stale after 390, task limit 7 h (install-task.ps1)
+    [int]$TimeoutMinutes = 360,
     [string]$Model = '',
     [string]$QueueFile = '',
     # the ops hub's plan budget (gate-rules.ps1 Get-PlanBudgetVerdict): -IgnoreBudget for supervised runs
