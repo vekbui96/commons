@@ -7,13 +7,16 @@
   flex-direction: column;
 }
 
-/* Keyboard focus moving down the list must not land under the sticky header. */
-:root:has(.home-header) {
+/* The header is the shared SiteHeader (src/ui/SiteHeader.tsx, ui.css); this
+   file adds only what the homepage needs on top of it. */
+
+/* Keyboard focus moving down the list must not land under the sticky header,
+   which is taller here than in an app (the tab carousel is its second row). */
+:root:has(.ui-header.home-header) {
   scroll-padding-top: calc(9rem + env(safe-area-inset-top, 0px));
 }
 
-/* One column for the header, the content and the footer, like an app page. */
-.home-header__inner,
+/* One column for the content and the footer, like an app page. */
 .home__main,
 .home__footer {
   width: 100%;
@@ -24,66 +27,13 @@
     max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 
-/* ---------- Sticky header: top bar + tab carousel ---------- */
-
-.home-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding-top: env(safe-area-inset-top, 0px);
-  background: var(--bg);
-  border-bottom: var(--hairline) solid transparent;
-  transition: border-color var(--duration) var(--ease);
-}
-
-/* Once the page has scrolled, the content passes under a visible edge. */
-.home-header[data-scrolled] {
-  border-bottom-color: var(--line);
-}
-
-.home-header__inner {
-  display: grid;
-  /* minmax(0, ...): the chip row must scroll, not widen the column. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  padding-block: var(--space-3) var(--space-2);
-}
-
-.home-header__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-/* The avatar and, on the private build, its header action (src/ui/HeaderAction.tsx). */
-.home-header__end {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-/* The "Commons" pill (the page's h1). */
+/* The h1 around the "Commons" pill (.ui-header__pill). */
 .home-pill {
   margin: 0;
   min-width: 0;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: 1;
-}
-
-.home-pill__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  padding-inline: var(--space-5);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--text);
-  letter-spacing: -0.01em;
-  text-decoration: none;
 }
 
 /* The round avatar badge: "Private" or "Guest". */
@@ -270,7 +220,6 @@ button.site-avatar {
     color: var(--accent);
   }
 
-  .home-pill__link:hover,
   button.site-avatar:hover {
     color: var(--text);
     border-color: var(--line-strong);
@@ -324,14 +273,8 @@ button.site-avatar {
 }
 
 @media (min-width: 48rem) {
-  .home-header__inner {
-    padding-block: var(--space-4) var(--space-3);
-    /* The full-width column on every tab, so the pill, the badge, the header
-       action and the chips stay put when switching tabs. */
-    max-width: calc(var(--column-full) + 2 * var(--gutter));
-  }
-
-  /* A full-width panel tab (Ops): content and footer widen to the header's
+  /* The header (.ui-header__inner) is on the full-width column on every tab.
+     A full-width panel tab (Ops): content and footer widen to the header's
      column. The view inside is fluid; nothing here caps it further. */
   .home[data-width="full"] :is(.home__main, .home__footer) {
     max-width: calc(var(--column-full) + 2 * var(--gutter));
@@ -345,10 +288,6 @@ button.site-avatar {
 /* ---------- Windows High Contrast ---------- */
 
 @media (forced-colors: active) {
-  .home-header[data-scrolled] {
-    border-bottom-color: CanvasText;
-  }
-  .home-pill__link,
   .site-avatar {
     border-color: CanvasText;
   }

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { findInternalApp, listedApps, appPath, type RegisteredApp } from "@/registry/registry";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/tabs/registry";
 import type { AppsTab, PageTab, PanelTab, PanelViewProps, TabDefinition } from "@/tabs/types";
 import { useProfile } from "@/profiles/useProfile";
-import { HeaderAction, ListRow, ThemeToggle } from "@/ui";
+import { HeaderAction, ListRow, SiteHeader, ThemeToggle } from "@/ui";
 import { forgetPanel, lazyFor, lazyPanel } from "./lazyApp";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { useTabBadges } from "./tabBadges";
@@ -22,18 +22,6 @@ import { TabCarousel } from "./TabCarousel";
 import "./home.css";
 
 const PANEL_ID = "home-tabpanel";
-
-/** True once the page has scrolled, so the sticky header can show its edge. */
-function useScrolled(): boolean {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 0);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, []);
-  return scrolled;
-}
 
 /** A tab that shows one app (a page, or a link to `#/apps/<id>`) needs that app enabled. */
 function tabEnabled(tab: TabDefinition, isEnabled: (appId: string) => boolean): boolean {
@@ -67,7 +55,6 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   const tabs = useMemo(() => allTabs.filter((t) => tabEnabled(t, profile.isEnabled)), [profile, allTabs]);
   const { tabId, sub: subParam } = useParams();
   const navigate = useNavigate();
-  const scrolled = useScrolled();
   const badges = useTabBadges();
   const tab = resolveTab(tabId, tabs);
   const here = tab ? tabPath(tab.id, tabs) : "/";
@@ -105,30 +92,33 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
 
   return (
     <div className="home" data-width={fullWidth ? "full" : undefined}>
-      <header className="home-header" data-scrolled={scrolled || undefined}>
-        <div className="home-header__inner">
-          <div className="home-header__bar">
-            <h1 className="home-pill">
-              <Link to="/" className="home-pill__link">
-                Commons
-              </Link>
-            </h1>
-            <div className="home-header__end">
-              <ProfileAvatar />
-              <HeaderAction />
-            </div>
-          </div>
-          {tabs.length > 0 && (
-            <TabCarousel
-              tabs={tabs}
-              selectedId={tab?.id}
-              onSelect={select}
-              panelId={PANEL_ID}
-              badges={badges}
-            />
-          )}
-        </div>
-      </header>
+      {/* home-header: kept as a hook; the Ops tab measures this header's height. */}
+      <SiteHeader
+        className="home-header"
+        start={
+          <h1 className="home-pill">
+            <Link to="/" className="ui-header__pill home-pill__link">
+              Commons
+            </Link>
+          </h1>
+        }
+        end={
+          <>
+            <ProfileAvatar />
+            <HeaderAction />
+          </>
+        }
+      >
+        {tabs.length > 0 && (
+          <TabCarousel
+            tabs={tabs}
+            selectedId={tab?.id}
+            onSelect={select}
+            panelId={PANEL_ID}
+            badges={badges}
+          />
+        )}
+      </SiteHeader>
 
       <main className="home__main">
         {tab ? (

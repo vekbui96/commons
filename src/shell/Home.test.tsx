@@ -99,6 +99,24 @@ describe("homepage", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
+  it("renders its header through the shared SiteHeader, keeping the home-header hook", () => {
+    const { container } = renderAt("/");
+    const header = container.querySelector("header");
+    expect(header).toHaveClass("ui-header", "home-header");
+    const bar = header?.querySelector(".ui-header__bar");
+    expect(bar).not.toBeNull();
+    const pill = within(bar as HTMLElement).getByRole("link", { name: "Commons" });
+    expect(pill).toHaveClass("ui-header__pill");
+    expect(pill.closest("h1")).not.toBeNull();
+    expect(
+      within(bar as HTMLElement)
+        .getByText("Guest")
+        .closest(".ui-header__end"),
+    ).not.toBeNull();
+    // The tab carousel is the header's second row.
+    expect(header?.querySelector(".ui-header__inner > .tabs")).not.toBeNull();
+  });
+
   it("has no link to the source repo", () => {
     renderAt("/", { profile: "tammy" });
     expect(screen.queryByText(/Source on GitHub/)).not.toBeInTheDocument();
