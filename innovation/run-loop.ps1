@@ -598,6 +598,7 @@ try {
     $pbKind = 'propose'
     $pbOk = Test-BudgetAllowsModel -Verdict $budget.Verdict -Model (Get-SessionModel -Kind $pbKind -Config $Cfg -Override $Model)
     if ($script:FeedbackMode) {
+        try { $co = @(Update-FeedbackCloseouts -DryRun:$DryRun); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
         $script:FbPending = @(Get-PendingFeedbackBatches)
         Write-Log "feedback: $($script:FbPending.Count) batch(es) waiting for a plan$(if ($script:FbPending.Count) { ': ' + (@($script:FbPending | ForEach-Object { "$($_.BatchId) (apps $($_.Apps -join ','))" }) -join '; ') })"
     }
@@ -803,7 +804,10 @@ try {
         if ($built.Count -gt 0) { $budget = Get-PlanBudget }   # re-read: a build may have moved the verdict
         $fb = $null
         if ($script:FeedbackMode) {
-            if ($built.Count -gt 0 -and -not $DryRun) { $script:FbPending = @(Get-PendingFeedbackBatches) }
+            if ($built.Count -gt 0 -and -not $DryRun) {
+                try { $co = @(Update-FeedbackCloseouts); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
+                $script:FbPending = @(Get-PendingFeedbackBatches)
+            }
             $fb = @($script:FbPending)[0]
             if (-not $fb) { $why = 'no feedback batch waiting for a plan' }
             elseif ($null -ne $qb -and [int]$qb.slots.free -lt @($fb.Apps).Count) { $why = "batch $($fb.BatchId) needs $(@($fb.Apps).Count) plan slot(s), $($qb.slots.free) free (cap $($qb.slots.cap)); it waits" }

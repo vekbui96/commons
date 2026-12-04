@@ -293,3 +293,42 @@ function Complete-FeedbackPlanning {
         }
     }
 }
+
+# Close-out: a planned batch becomes 'done' once every issue in its refs is closed and at least one shipped
+# (loop:deployed), or 'rejected' once every issue is closed and none shipped. Open issues leave it 'planned'.
+# GetIssue: { param($Repo, $Number) -> @{ State = 'OPEN'|'CLOSED'; Labels = @(...) } } (injectable for tests).
+function Update-FeedbackCloseouts {
+    param([scriptblock]$GetIssue, [switch]$DryRun)
+    if (-not $GetIssue) {
+        $GetIssue = {
+            param($Repo, $Number)
+            $j = Get-GhJson @('issue', 'view', "$Number", '-R', $Repo, '--json', 'state,labels')
+            return @{ State = "$($j.state)"; Labels = @($j.labels | ForEach-Object { "$($_.name)" }) }
+        }
+    }
+    $dir = Get-FbDir status
+    if (-not (Test-FbPlainDir $dir)) { return @() }
+    $changed = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter 'fbb_*.json' -File -ErrorAction SilentlyContinue)) {
+        $id = [IO.Path]::GetFileNameWithoutExtension($f.Name)
+        if ($id -notmatch $script:FbBatchRx) { continue }
+        $st = Get-FeedbackStatus -BatchId $id
+        if (-not $st -or "$($st.state)" -ne 'planned') { continue }
+        $refs = @($st.refs | Where-Object { "$_" -match '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}#\d{1,9}$' })
+        if ($refs.Count -eq 0) { continue }
+        $allClosed = $true; $shipped = $false
+        try {
+            foreach ($r in $refs) {
+                $repo, $num = "$r" -split '#', 2
+                $i = & $GetIssue $repo ([int]$num)
+                if ("$($i.State)" -ne 'CLOSED') { $allClosed = $false; break }
+                if (@($i.Labels) -contains 'loop:deployed') { $shipped = $true }
+            }
+        } catch { Write-Log "feedback ${id}: close-out check failed: $_" 'WARN'; continue }
+        if (-not $allClosed) { continue }
+        $state = if ($shipped) { 'done' } else { 'rejected' }
+        if (-not $DryRun) { Set-FeedbackStatus -BatchId $id -State $state -Refs $refs }
+        $changed += "$id=$state"
+    }
+    return $changed
+}

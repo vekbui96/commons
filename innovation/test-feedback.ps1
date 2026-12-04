@@ -98,6 +98,27 @@ Check ($st.state -eq 'planned' -and @($st.refs).Count -eq 1) 'planned status kee
 Check (Test-Path (Join-Path $script:FbRoot 'processed\fbb_0000000000000001\batch.json')) 'the planned batch moved to processed\'
 Check (@(Get-PendingFeedbackBatches).Count -eq 0) 'a planned batch is no longer pending'
 
+# ---- close-out (done / rejected) ----
+Set-FeedbackStatus -BatchId 'fbb_0000000000000001' -State 'planned' -Refs @('vekbui96/ops-hub#101', 'vekbui96/ops-hub#102')
+$script:issues = @{ 101 = @{ State = 'CLOSED'; Labels = @('loop:deployed') }; 102 = @{ State = 'OPEN'; Labels = @() } }
+$gi = { param($Repo, $Number) return $script:issues[[int]$Number] }
+Check (@(Update-FeedbackCloseouts -GetIssue $gi).Count -eq 0 -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'planned') 'an open issue keeps the batch planned'
+$script:issues[102] = @{ State = 'CLOSED'; Labels = @() }
+$co = @(Update-FeedbackCloseouts -GetIssue $gi -DryRun)
+Check ($co -contains 'fbb_0000000000000001=done' -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'planned') 'dry run reports done without writing'
+$null = Update-FeedbackCloseouts -GetIssue $gi
+$st = Get-FeedbackStatus -BatchId 'fbb_0000000000000001'
+Check ($st.state -eq 'done' -and @($st.refs).Count -eq 2) 'all closed, one shipped: done (refs kept)'
+Set-FeedbackStatus -BatchId 'fbb_0000000000000001' -State 'planned' -Refs @('vekbui96/ops-hub#103')
+$script:issues[103] = @{ State = 'CLOSED'; Labels = @('loop:proposal') }
+$null = Update-FeedbackCloseouts -GetIssue $gi
+Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'rejected') 'all closed, none shipped: rejected'
+$script:issues[101] = $null
+Set-FeedbackStatus -BatchId 'fbb_0000000000000001' -State 'planned' -Refs @('vekbui96/ops-hub#101')
+$gi2 = { param($Repo, $Number) throw 'gh down' }
+$null = Update-FeedbackCloseouts -GetIssue $gi2
+Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'planned') 'a gh failure changes nothing'
+
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fail) { Write-Host "TEST-FEEDBACK FAIL ($($script:fail) failed, $($script:pass) passed)"; exit 1 }
 Write-Host "TEST-FEEDBACK PASS ($($script:pass) checks)"

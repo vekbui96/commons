@@ -1,6 +1,6 @@
 {
   "kit": "innovation-loop-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "source": "~\\.claude\\skills\\loop-scaffold\\kit on server-pc (moves to vekbui96/homelab loop-kit/)",
   "hash": "sha256 of the file text with CRLF normalized to LF",
   "note": "Files listed here are owned by the kit: never edit them in this repo. Change the kit, release, then sync-kit.ps1. Files not listed are this loop's own.",
@@ -9,7 +9,7 @@
     "clear-needs-ve.ps1": "ec4bff9d9872f7806e4f15fe2c02b3fac5155c6ca05893ef84418653c742ce9d",
     "deploy-server.ps1": "511e8b5e2dbb07c1879fe88c91f355a84348351ad1c4ce228ac135c7cf3c391f",
     "elevated-task.ps1": "b8e9d5e43b2bcb5c30eba15dca7bdcf0904df3dc43eac3657a43e50730c96f4c",
-    "install-task.ps1": "30acda1a89e746e41a035843de88bb19526914b18a194e7fbaa03fcea8da0040",
+    "install-task.ps1": "1c0fd436afd9f8f85aba2fedac2eaac04aa5051fa3b52927cc6a0dbe9cf541cf",
     "lib.ps1": "dc2e67ba3bc98efb469d0a0a0a57a78702cea145fdce004e797fee84f4db0ffd",
     "LowRights.cs": "3c1880983b677851f5c97764a2c5607dfa76cc56e706f3d1f3f761dbbc80a25b",
     "rollback.ps1": "f877cbc22d86680177ef3ec07c90221cd2658bb9c09632040a872bbe8828c0ef",

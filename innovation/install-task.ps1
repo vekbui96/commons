@@ -5,6 +5,8 @@
 
 .DESCRIPTION
   1. innovation-loop-<project>          daily at -At, runs run-loop.ps1 from this checkout. Created DISABLED.
+                                         schedule "none" in loop.config.json (and no -At): NO trigger; only
+                                         the approval watcher / queue starts it (kit 1.1.0).
                                          RunLevel Limited is only a statement of intent: Windows gives an admin
                                          account's non-interactive logon a FULL token whatever the RunLevel or
                                          logon type, so run-loop.ps1 drops rights itself (LowRights.cs) and
@@ -51,7 +53,8 @@ $Here = $PSScriptRoot; if (-not $Here) { $Here = Split-Path -Parent $MyInvocatio
 $cfg = [IO.File]::ReadAllText((Join-Path $Here 'loop.config.json')) | ConvertFrom-Json
 $Project = "$($cfg.project)"
 if ($Project -cnotmatch '^[a-z0-9][a-z0-9-]{1,40}$') { throw "bad project name '$Project' in loop.config.json" }
-if (-not $At) { $At = "$($cfg.schedule)"; if (-not $At) { $At = '14:23' } }
+$NoTrigger = $false
+if (-not $At) { $At = "$($cfg.schedule)"; if ($At -eq 'none') { $NoTrigger = $true; $At = '' } elseif (-not $At) { $At = '14:23' } }
 if (-not $User) { $User = "$($cfg.windowsUser)"; if (-not $User) { $User = "$env:COMPUTERNAME\$env:USERNAME" } }
 $ServerEnabled = [bool]($cfg.server -and $cfg.server.enabled)
 $LoopTask = "innovation-loop-$Project"; if ($cfg.tasks -and "$($cfg.tasks.loop)") { $LoopTask = "$($cfg.tasks.loop)" }          # must match lib.ps1
@@ -180,15 +183,17 @@ if (-not $ElevatedOnly) {
     if (-not (Test-Path -LiteralPath $RunLoop)) { throw "not found: $RunLoop" }
     $argument = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$RunLoop`" $ExtraArgs".Trim()
     $action = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument $argument -WorkingDirectory $Here
-    $trigger = New-ScheduledTaskTrigger -Daily -At $At
+    $taskArgs = @{}
+    if (-not $NoTrigger) { $taskArgs.Trigger = New-ScheduledTaskTrigger -Daily -At $At }
     # 7 h: run-loop.ps1's 360-min run budget (up to 4 builds) plus reporting; run-loop cuts its budget to end 30 min inside this
     $settings = New-ScheduledTaskSettingsSet @settingsCommon -ExecutionTimeLimit (New-TimeSpan -Hours 7) -StartWhenAvailable -RunOnlyIfNetworkAvailable
     $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType $LogonType -RunLevel Limited
-    $task = New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
+    $task = New-ScheduledTask @taskArgs -Action $action -Settings $settings -Principal $principal `
         -Description "$Project innovation loop (claude -p, LOOP.md). run-loop.ps1 drops its own rights (RunLevel alone does not). See $Here\README.md"
     Register-LoopTask $LoopTask $task
     Disable-ScheduledTask -TaskName $LoopTask | Out-Null
-    Write-Host "registered $LoopTask (DISABLED, daily $At, $LogonType logon; run-loop drops rights itself)"
+    $when = if ($NoTrigger) { 'no trigger: started by the approval watcher / queue' } else { "daily $At" }
+    Write-Host "registered $LoopTask (DISABLED, $when, $LogonType logon; run-loop drops rights itself)"
 }
 $password = $null
 Get-ScheduledTask -TaskName $LoopTask, $DeployTask -ErrorAction SilentlyContinue | Format-Table TaskName, State
