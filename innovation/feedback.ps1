@@ -250,7 +250,9 @@ function Get-FeedbackPlans {
         $body += @('', "Size: $size. Repos: $(@($planAreas | Sort-Object -Unique) -join ', '). The notes and screenshots stay on server-pc (Commons, Live feedback inbox).")
         $labels = @('loop:proposal', "$(Get-Cfg 'hubLabel' 'loop:commons')", "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')$app") + @($planAreas | Sort-Object -Unique | ForEach-Object { "area:$_" })
         if ($size -eq 'small') { $labels += 'size:small' }
-        $plans += @{ App = $app; Title = "Commons $($app): $title"; Body = ($body -join "`n"); Labels = $labels }
+        $t2 = ("$title" -replace ("^(?i)\s*(commons\s+)?" + [regex]::Escape($app) + "\s*:\s*"), '')   # no "Commons units: Units: ..."
+        if (-not $t2) { $t2 = "$title" }
+        $plans += @{ App = $app; Title = "Commons $($app): $t2"; Body = ($body -join "`n"); Labels = $labels }
     }
     foreach ($i in $itemIds) { if (-not $covered.ContainsKey($i)) { $problems += "item $i is in no plan part and not under notPlanned" } }
     foreach ($a in $Pending.Apps) { if (-not @($plans | Where-Object { $_.App -eq $a }).Count) { $problems += "no plan for target app $a" } }

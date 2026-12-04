@@ -87,6 +87,7 @@ $r = Get-FeedbackPlans -Pending $p[0] -PlanDir $pd -Shingles $sh
 Check (@($r.Problems).Count -eq 0 -and @($r.Plans).Count -eq 2) "two clean plans pass ($(@($r.Problems) -join '; '))"
 $u = @($r.Plans | Where-Object { $_.App -eq 'units' })[0]
 Check (($u.Labels -contains 'loop:proposal') -and ($u.Labels -contains 'loop:commons') -and ($u.Labels -contains 'app:units') -and ($u.Labels -contains 'area:front') -and ($u.Labels -contains 'size:small')) "labels: loop:proposal, loop:commons, app:<id>, area:*, size ($($u.Labels -join ','))"
+Check ($u.Title -ceq 'Commons units: Bigger convert button on phones') "issue title is 'Commons <app>: <title>' ($($u.Title))"
 Check ($u.Body -match '- \[x\] \*\*P1\*\*' -and $u.Body -notmatch 'far too small') 'the body lists ticked parts and no note text'
 $threw = $false; try { $null = Publish-FeedbackPlans -Pending $p[0] -Result $r -FreeSlots 1 -WorkDir (Join-Path $tmp 'home\work') -DryRun } catch { $threw = $true }
 Check $threw 'more plans than free slots: nothing is published'
