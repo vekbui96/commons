@@ -1,8 +1,16 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { findInternalApp, listedApps, appPath, type RegisteredApp } from "@/registry/registry";
-import { appsForTab, availableTabs, resolveTab, tabPath, type SelectableTab } from "@/tabs/registry";
-import type { AppsTab, PageTab, PanelTab, TabDefinition } from "@/tabs/types";
+import {
+  acceptsSub,
+  appsForTab,
+  availableTabs,
+  resolveTab,
+  subPath,
+  tabPath,
+  type SelectableTab,
+} from "@/tabs/registry";
+import type { AppsTab, PageTab, PanelTab, PanelViewProps, TabDefinition } from "@/tabs/types";
 import { useProfile } from "@/profiles/useProfile";
 import { ListRow, ThemeToggle } from "@/ui";
 import { forgetPanel, lazyFor, lazyPanel } from "./lazyApp";
@@ -46,7 +54,7 @@ export interface HomeProps {
  * The homepage: a sticky header (the "Commons" pill, the site avatar and the
  * tab carousel), then the selected tab's content. The page itself scrolls
  * under the header. The selected tab lives in the URL: `#/tab/<id>`, `#/` for
- * the default.
+ * the default, and `#/tab/<id>/<sub>` for a panel with `subroutes` (Ops views).
  */
 // This build's apps and tabs never change at runtime: work them out once.
 const BUILD_APPS = listedApps();
@@ -57,17 +65,31 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   const profile = useProfile();
   const apps = useMemo(() => profile.filterApps(allApps), [profile, allApps]);
   const tabs = useMemo(() => allTabs.filter((t) => tabEnabled(t, profile.isEnabled)), [profile, allTabs]);
-  const { tabId } = useParams();
+  const { tabId, sub: subParam } = useParams();
   const navigate = useNavigate();
   const scrolled = useScrolled();
   const badges = useTabBadges();
   const tab = resolveTab(tabId, tabs);
   const here = tab ? tabPath(tab.id, tabs) : "/";
+  // A sub-route only for a tab that opted in; anything else redirects to the tab.
+  const sub = tab && subParam !== undefined && acceptsSub(tab, subParam) ? subParam : undefined;
 
-  // An unknown tab id falls back to the default; make the URL say so.
+  // An unknown tab id falls back to the default, and an unwanted sub-route to
+  // its tab; make the URL say so.
   useEffect(() => {
-    if (tabId !== undefined && tab?.id !== tabId) navigate(here, { replace: true });
-  }, [tabId, tab, here, navigate]);
+    const badTab = tabId !== undefined && tab?.id !== tabId;
+    const badSub = subParam !== undefined && sub === undefined;
+    if (badTab || badSub) navigate(here, { replace: true });
+  }, [tabId, tab, subParam, sub, here, navigate]);
+
+  // The panel asks for another sub-route: a new history entry, unless it is already the URL.
+  const changeSub = useCallback(
+    (next: string | undefined) => {
+      if (!tab || next === sub) return;
+      navigate(subPath(tab, next, tabs));
+    },
+    [tab, sub, tabs, navigate],
+  );
 
   // A new tab starts at the top.
   useEffect(() => {
@@ -75,8 +97,7 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   }, [tab?.id]);
 
   function select(next: SelectableTab) {
-    const path = tabPath(next.id, tabs);
-    if (path !== here) navigate(path);
+    if (next.id !== tab?.id) navigate(tabPath(next.id, tabs));
   }
 
   // A full-width panel tab (Ops) widens the header, content and footer together.
@@ -120,7 +141,12 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
             ) : tab.kind === "page" ? (
               <PagePanel tab={tab} />
             ) : (
-              <ViewPanel key={tab.id} tab={tab} />
+              <ViewPanel
+                key={tab.id}
+                tab={tab}
+                sub={tab.subroutes ? sub : undefined}
+                onSubChange={tab.subroutes ? changeSub : undefined}
+              />
             )}
           </section>
         ) : (
@@ -189,13 +215,13 @@ function PagePanel({ tab }: { tab: PageTab }) {
 }
 
 /** A panel tab's view, behind an error boundary so one broken tab never blanks the page. */
-function ViewPanel({ tab }: { tab: PanelTab }) {
+function ViewPanel({ tab, sub, onSubChange }: { tab: PanelTab } & PanelViewProps) {
   return (
     <>
       <h2 className="visually-hidden">{tab.label}</h2>
       <PanelErrorBoundary onReset={() => forgetPanel(tab.load)}>
         <Suspense fallback={<p className="loading">Loading…</p>}>
-          <PanelView load={tab.load} />
+          <PanelView load={tab.load} sub={sub} onSubChange={onSubChange} />
         </Suspense>
       </PanelErrorBoundary>
     </>
@@ -203,7 +229,7 @@ function ViewPanel({ tab }: { tab: PanelTab }) {
 }
 
 // Looked up at render, so a retry after forgetPanel imports the chunk again.
-function PanelView({ load }: { load: PanelTab["load"] }) {
+function PanelView({ load, ...props }: { load: PanelTab["load"] } & PanelViewProps) {
   const Component = lazyPanel(load);
-  return <Component />;
+  return <Component {...props} />;
 }

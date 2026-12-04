@@ -1,5 +1,6 @@
 import { SITE_TARGET, type SiteTarget } from "@/site";
 import { listedApps, type RegisteredApp } from "@/registry/registry";
+import { isTabSub } from "./validate";
 import type { AppsTab, LinkTab, PageTab, PanelTab, TabDefinition } from "./types";
 
 /**
@@ -61,6 +62,20 @@ export function resolveTab(
 /** The hash-router path of a tab: `/` for the default tab, `/tab/<id>` otherwise. */
 export function tabPath(id: string, tabs: readonly TabDefinition[]): string {
   return defaultTab(tabs)?.id === id ? "/" : `/tab/${id}`;
+}
+
+/**
+ * The hash-router path of a panel's sub-route: `/tab/<id>/<sub>`, or the
+ * tab's own path when `sub` is undefined (or the tab has no sub-routes).
+ */
+export function subPath(tab: TabDefinition, sub: string | undefined, tabs: readonly TabDefinition[]): string {
+  if (sub === undefined || !acceptsSub(tab, sub)) return tabPath(tab.id, tabs);
+  return `/tab/${tab.id}/${sub}`;
+}
+
+/** Whether a tab takes this sub-route: a panel with `subroutes: true` and a kebab-case `sub`. */
+export function acceptsSub(tab: TabDefinition, sub: string): boolean {
+  return tab.kind === "panel" && tab.subroutes === true && isTabSub(sub);
 }
 
 /** The apps an apps tab lists, from this site's apps. */

@@ -8,7 +8,7 @@ import { OPS_API_BASE, OPS_TAB_ID, healthUrl, loaderUrl, standaloneUrl } from ".
 import { OpsPanelView, currentTheme, isOpsHubModule, type OpsHubModule } from "./OpsPanel";
 
 /** A fake hub module: records every mount, unmount and theme call. */
-function fakeHub(opts: { throwOnMount?: boolean } = {}) {
+function fakeHub(opts: { throwOnMount?: boolean; withElement?: boolean } = {}) {
   const calls = { mounts: [] as { el: Element; opts: Parameters<OpsHubModule["mount"]>[1] }[], unmounts: 0 };
   const themes: [string, boolean | undefined][] = [];
   const mod: OpsHubModule = {
@@ -20,6 +20,7 @@ function fakeHub(opts: { throwOnMount?: boolean } = {}) {
       calls.mounts.push({ el, opts: o });
       let done = false;
       return {
+        ...(opts.withElement && { element: node }),
         unmount() {
           if (done) return;
           done = true;
@@ -256,5 +257,160 @@ describe("OpsPanel", () => {
     await act(() => vi.advanceTimersByTimeAsync(OPS_COUNT_INTERVAL_MS));
     expect(fetchCount).toHaveBeenCalledTimes(2);
     stop();
+  });
+
+  describe("views (#/tab/ops/<view>)", () => {
+    const navigate = (node: Element, view: unknown) =>
+      act(() => {
+        node.dispatchEvent(
+          new CustomEvent("ops-hub:navigate", { detail: { view }, bubbles: true, composed: true }),
+        );
+      });
+
+    it("passes the sub-route as `view`, and none at #/tab/ops", async () => {
+      const hub = fakeHub({ withElement: true });
+      const { unmount } = render(
+        <OpsPanelView load={() => Promise.resolve(hub.mod)} checkHealth={healthy} sub="queue" />,
+      );
+      await screen.findByText("hub content");
+      expect(hub.calls.mounts[0]!.opts.view).toBe("queue");
+      unmount();
+
+      const plain = fakeHub({ withElement: true });
+      render(<OpsPanelView load={() => Promise.resolve(plain.mod)} checkHealth={healthy} />);
+      await screen.findByText("hub content");
+      expect(plain.calls.mounts[0]!.opts).not.toHaveProperty("view");
+      expect(screen.getByText("hub content")).not.toHaveAttribute("view");
+    });
+
+    it("follows the route with the `view` attribute, without remounting", async () => {
+      const hub = fakeHub({ withElement: true });
+      const load = () => Promise.resolve(hub.mod);
+      const { rerender } = render(<OpsPanelView load={load} checkHealth={healthy} />);
+      const node = await screen.findByText("hub content");
+      const changes: (string | null)[] = [];
+      new MutationObserver((records) =>
+        records.forEach((r) => changes.push((r.target as Element).getAttribute("view"))),
+      ).observe(node, { attributes: true, attributeFilter: ["view"] });
+
+      rerender(<OpsPanelView load={load} checkHealth={healthy} sub="needs" />);
+      await waitFor(() => expect(node).toHaveAttribute("view", "needs"));
+      rerender(<OpsPanelView load={load} checkHealth={healthy} sub="needs" />);
+      rerender(<OpsPanelView load={load} checkHealth={healthy} />);
+      await waitFor(() => expect(node).not.toHaveAttribute("view"));
+      // One write per real change, and the same element throughout.
+      expect(changes).toEqual(["needs", null]);
+      expect(hub.calls.mounts).toHaveLength(1);
+      expect(hub.calls.unmounts).toBe(0);
+    });
+
+    it("turns ops-hub:navigate into a route change, once, and never for the view it already shows", async () => {
+      const hub = fakeHub({ withElement: true });
+      const onSubChange = vi.fn();
+      render(
+        <OpsPanelView
+          load={() => Promise.resolve(hub.mod)}
+          checkHealth={healthy}
+          sub="needs"
+          onSubChange={onSubChange}
+        />,
+      );
+      const node = await screen.findByText("hub content");
+      navigate(node, "queue");
+      expect(onSubChange).toHaveBeenLastCalledWith("queue");
+      navigate(node, "overview");
+      expect(onSubChange).toHaveBeenLastCalledWith(undefined);
+      navigate(node, "needs"); // already the route: no extra history entry
+      navigate(node, 42); // not a view name
+      expect(onSubChange).toHaveBeenCalledTimes(2);
+    });
+
+    it("round-trips: navigate -> route -> attribute, with no second navigate", async () => {
+      const hub = fakeHub({ withElement: true });
+      const load = () => Promise.resolve(hub.mod);
+      let sub: string | undefined;
+      const onSubChange = vi.fn((next: string | undefined) => {
+        sub = next;
+      });
+      const { rerender } = render(
+        <OpsPanelView load={load} checkHealth={healthy} onSubChange={onSubChange} />,
+      );
+      const node = await screen.findByText("hub content");
+      navigate(node, "approvals");
+      rerender(<OpsPanelView load={load} checkHealth={healthy} sub={sub} onSubChange={onSubChange} />);
+      await waitFor(() => expect(node).toHaveAttribute("view", "approvals"));
+      expect(onSubChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("still mounts an older hub that knows nothing of views", async () => {
+      // No `element` on the handle, no view handling: the panel finds the
+      // element in the DOM, and the attribute is simply ignored by it.
+      const hub = fakeHub();
+      const load = () => Promise.resolve(hub.mod);
+      const { rerender } = render(<OpsPanelView load={load} checkHealth={healthy} sub="queue" />);
+      const node = await screen.findByText("hub content");
+      expect(hub.calls.mounts).toHaveLength(1);
+      expect(node).toHaveAttribute("view", "queue");
+      rerender(<OpsPanelView load={load} checkHealth={healthy} />);
+      await waitFor(() => expect(node).not.toHaveAttribute("view"));
+      expect(screen.queryByText("Something went wrong in this tab.")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("--ops-sticky-top", () => {
+    let observers: { cb: ResizeObserverCallback; targets: Element[]; disconnected: boolean }[] = [];
+    beforeEach(() => {
+      observers = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          entry: { cb: ResizeObserverCallback; targets: Element[]; disconnected: boolean };
+          constructor(cb: ResizeObserverCallback) {
+            this.entry = { cb, targets: [], disconnected: false };
+            observers.push(this.entry);
+          }
+          observe(el: Element) {
+            this.entry.targets.push(el);
+          }
+          unobserve() {}
+          disconnect() {
+            this.entry.disconnected = true;
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function header(height: number) {
+      const el = document.createElement("header");
+      el.getBoundingClientRect = () => ({ height }) as DOMRect;
+      return el;
+    }
+
+    it("sets the Commons header's real height, and keeps it right on resize", async () => {
+      const hub = fakeHub();
+      const el = header(121.4);
+      const { unmount } = render(
+        <OpsPanelView load={() => Promise.resolve(hub.mod)} checkHealth={healthy} stickyHeader={() => el} />,
+      );
+      await screen.findByText("hub content");
+      const host = screen.getByTestId("ops-host");
+      expect(host.style.getPropertyValue("--ops-sticky-top")).toBe("122px");
+      expect(observers).toHaveLength(1);
+      expect(observers[0]!.targets).toEqual([el]);
+
+      el.getBoundingClientRect = () => ({ height: 168 }) as DOMRect;
+      act(() => observers[0]!.cb([], {} as ResizeObserver));
+      expect(host.style.getPropertyValue("--ops-sticky-top")).toBe("168px");
+      unmount();
+      expect(observers[0]!.disconnected).toBe(true);
+    });
+
+    it("finds the homepage header by default, and leaves the fallback when there is none", async () => {
+      const hub = fakeHub();
+      render(<OpsPanelView load={() => Promise.resolve(hub.mod)} checkHealth={healthy} />);
+      await screen.findByText("hub content");
+      expect(screen.getByTestId("ops-host").style.getPropertyValue("--ops-sticky-top")).toBe("");
+    });
   });
 });

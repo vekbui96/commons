@@ -70,7 +70,8 @@ commons/
 - `visibility` is `public` or `private`; private apps exist only in the private
   build (see above). Write it as a plain literal: the build reads it.
 - Routing is hash-based so deep links work on Pages without a server fallback:
-  `#/` (default tab), `#/tab/<id>`, `#/apps/<id>`. "← Commons" in an app
+  `#/` (default tab), `#/tab/<id>`, `#/tab/<id>/<sub>` (a panel with
+  `subroutes`: Ops views), `#/apps/<id>`. "← Commons" in an app
   returns to the tab it was opened from (router state; `/` otherwise).
 - API calls go through `src/api/client.ts`: same origin on the private build,
   `VITE_COMMONS_API` on the public one (unset for now). `checkReachable()` /
@@ -210,6 +211,9 @@ tab, `src/tabs/defs/<id>.ts`, default-exporting `defineTab({...})`:
   without the app bar.
 - `panel` renders a lazy shell-level view (`load: () => import(...)`), for
   views that need the registry or profiles, which apps may not import.
+  `subroutes: true` opts it in to `#/tab/<id>/<sub>` (kebab-case): the view
+  gets `sub` and `onSubChange` (`PanelViewProps`), so Back and bookmarks work
+  inside it. Only Ops uses it (its views, `#/tab/ops/needs`).
 - Today: **Public** (public apps, the only tab on Pages, the default),
   **Private** (private apps), **Ops** (the ops hub) and **Profiles** (the
   visitor-profiles editor), the last three private build only.

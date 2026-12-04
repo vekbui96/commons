@@ -17,6 +17,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/tab/:tabId" element={<Home />} />
+      <Route path="/tab/:tabId/:sub" element={<Home />} />
       <Route path="/apps/:id" element={<AppHost />} />
       {NfcRunnerRoute && (
         <Route

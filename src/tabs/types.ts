@@ -65,7 +65,15 @@ export interface PageTab extends TabBase {
  */
 export interface PanelTab extends TabBase {
   kind: "panel";
-  load: () => Promise<{ default: ComponentType }>;
+  /** A view that takes no props, or `PanelViewProps` (needed for `subroutes`). */
+  load: () => Promise<{ default: ComponentType<PanelViewProps> | ComponentType }>;
+  /**
+   * Opt in to a sub-route, `#/tab/<id>/<sub>` (kebab-case `sub`): the view
+   * gets `sub` and may change it with `onSubChange`, so Back and bookmarks
+   * work inside the tab (Ops: its views). Without it, a sub-route redirects
+   * to `#/tab/<id>`. Default: false.
+   */
+  subroutes?: boolean;
   /**
    * Give the tab (and the header above it) the full-width column,
    * `--column-full` (~1440px), from 48rem viewports, for a view that lays
@@ -80,6 +88,14 @@ export interface PanelTab extends TabBase {
    * never reaches the public bundle. Started by src/shell/tabBackgrounds.ts.
    */
   background?: () => Promise<{ default: TabBackground }>;
+}
+
+/** What a panel view receives. `sub` and `onSubChange` are set only for a tab with `subroutes: true`. */
+export interface PanelViewProps {
+  /** The sub-route, `#/tab/<id>/<sub>`; undefined at `#/tab/<id>`. */
+  sub?: string | undefined;
+  /** Go to another sub-route (a new history entry); undefined = the tab's own route. */
+  onSubChange?: ((sub: string | undefined) => void) | undefined;
 }
 
 /** Starts a tab's background work; returns a function that stops it. */

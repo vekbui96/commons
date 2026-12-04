@@ -13,6 +13,8 @@ export default defineTab({
   // The element lays itself out on its own width (container queries), up to
   // a stream plus a right rail: give it the full-width column on desktop.
   fullWidth: true,
+  // #/tab/ops/<view> (docs/ops-hub-contract.md: `view`, ops-hub:navigate).
+  subroutes: true,
   order: 25,
   visibility: "private",
 });

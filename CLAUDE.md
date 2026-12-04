@@ -50,7 +50,8 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   or Ops). Panel views sit inside `PanelErrorBoundary`; a panel may report a chip
   count with `setTabBadge` (`src/shell/tabBadges.ts`, hidden at 0).
   Private tabs are cut from the public bundle like private apps. Routes:
-  `#/` (default tab), `#/tab/<id>`, `#/apps/<id>`.
+  `#/` (default tab), `#/tab/<id>`, `#/tab/<id>/<sub>` (opt-in `subroutes` panels
+  only: Ops views), `#/apps/<id>`.
 - **All API calls go through `src/api/client.ts`**. Private build: same origin
   (`/api/...`). Public build: `VITE_COMMONS_API`, unset (no backend, `hasApi()`
   false) until Ve asks for optional private features there. No `fetch` to the API
@@ -65,6 +66,9 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   works with the tab closed: the tab's `background` (`src/shell/ops/background.ts`,
   started by `src/shell/tabBackgrounds.ts`) calls the hub's `fetchCount` at most
   every 5 min while the page is visible, and stands down while the panel is mounted.
+  Views are deep links, `#/tab/ops/<view>`: the panel passes the sub-route as `view`,
+  turns `ops-hub:navigate` into a route change, and sets `--ops-sticky-top` to the
+  Commons header's height (ResizeObserver).
   Background work is for private tabs only (`validate.ts`).
 - **NFC controls** (`src/shell/nfc/`) is the `<nfc-controls>` micro-frontend from
   `vekbui96/nfc-controls`, never Commons source. Contract: `docs/nfc-controls-contract.md`,

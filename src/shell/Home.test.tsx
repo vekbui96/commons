@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AppRoutes } from "./AppRoutes";
@@ -7,7 +7,7 @@ import { AppHost } from "./AppHost";
 import { Home } from "./Home";
 import { listedApps, type RegisteredApp } from "@/registry/registry";
 import { availableTabs, tabRegistry } from "@/tabs/registry";
-import { defineTab, type TabDefinition } from "@/tabs/types";
+import { defineTab, type PanelViewProps, type TabDefinition } from "@/tabs/types";
 import { ProfileProvider } from "@/profiles/useProfile";
 import { PROFILE_STORAGE_KEY } from "@/profiles/storage";
 
@@ -47,6 +47,7 @@ function renderSite(path: string, tabs: TabDefinition[], apps: RegisteredApp[] =
         <Routes>
           <Route path="/" element={<Home tabs={tabs} apps={apps} />} />
           <Route path="/tab/:tabId" element={<Home tabs={tabs} apps={apps} />} />
+          <Route path="/tab/:tabId/:sub" element={<Home tabs={tabs} apps={apps} />} />
           <Route path="/apps/:id" element={<AppHost />} />
         </Routes>
         <Where />
@@ -261,6 +262,88 @@ describe("homepage tabs (private site)", () => {
     expect(home).toHaveAttribute("data-width", "full");
     await user.click(screen.getByRole("tab", { name: "Profiles" }));
     expect(home).not.toHaveAttribute("data-width");
+  });
+
+  describe("panel sub-routes", () => {
+    // A panel that shows its sub-route and can ask for another one.
+    function SubView({ sub, onSubChange }: PanelViewProps) {
+      return (
+        <>
+          <output data-testid="sub">{sub ?? "(none)"}</output>
+          <button type="button" onClick={() => onSubChange?.("queue")}>
+            To queue
+          </button>
+          <button type="button" onClick={() => onSubChange?.(undefined)}>
+            To top
+          </button>
+        </>
+      );
+    }
+    const views = defineTab({
+      id: "views",
+      label: "Views",
+      icon: "pulse",
+      kind: "panel",
+      load: () => Promise.resolve({ default: SubView }),
+      subroutes: true,
+      order: 60,
+      visibility: "private",
+    });
+    const plain = defineTab({ ...views, id: "plain", label: "Plain", subroutes: false, order: 61 });
+
+    it("passes #/tab/<id>/<sub> to a panel that opted in", async () => {
+      renderSite("/tab/views/needs", [...privateTabs, views]);
+      expect(selectedTab()).toHaveAccessibleName("Views");
+      expect(await screen.findByTestId("sub")).toHaveTextContent("needs");
+      expect(where()).toBe("/tab/views/needs");
+    });
+
+    it("pushes the panel's sub-route changes, so Back returns", async () => {
+      const user = userEvent.setup();
+      renderSite("/tab/views", [...privateTabs, views]);
+      expect(await screen.findByTestId("sub")).toHaveTextContent("(none)");
+      await user.click(screen.getByRole("button", { name: "To queue" }));
+      expect(where()).toBe("/tab/views/queue");
+      expect(screen.getByTestId("sub")).toHaveTextContent("queue");
+      // The same sub-route again adds no history entry: Back leaves it at once.
+      await user.click(screen.getByRole("button", { name: "To queue" }));
+      await user.click(screen.getByRole("button", { name: "Browser back" }));
+      expect(where()).toBe("/tab/views");
+      expect(screen.getByTestId("sub")).toHaveTextContent("(none)");
+    });
+
+    it("keeps the panel mounted across sub-route changes", async () => {
+      const user = userEvent.setup();
+      renderSite("/tab/views/needs", [...privateTabs, views]);
+      const before = await screen.findByTestId("sub");
+      await user.click(screen.getByRole("button", { name: "To top" }));
+      expect(where()).toBe("/tab/views");
+      expect(screen.getByTestId("sub")).toBe(before);
+    });
+
+    it("redirects a sub-route on a tab without sub-routes, or a bad one, to the tab", async () => {
+      renderSite("/tab/plain/needs", [...privateTabs, views, plain]);
+      expect(where()).toBe("/tab/plain");
+      expect(await screen.findByTestId("sub")).toHaveTextContent("(none)");
+      cleanup();
+      renderSite("/tab/views/Not%20Ok", [...privateTabs, views]);
+      expect(where()).toBe("/tab/views");
+      cleanup();
+      renderSite("/tab/private/needs", privateTabs);
+      expect(where()).toBe("/tab/private");
+    });
+
+    it("opens /tab/ops/<view> on the Ops tab", () => {
+      renderSite("/tab/ops/needs", privateTabs);
+      expect(selectedTab()).toHaveAccessibleName("Ops");
+      expect(where()).toBe("/tab/ops/needs");
+    });
+
+    it("the app routes accept /tab/<id>/<sub>", () => {
+      renderAt("/tab/public/x");
+      // The public tab has no sub-routes: back to its own route (the default tab, /).
+      expect(where()).toBe("/");
+    });
   });
 
   it("shows the Profiles editor as a tab on the private site", async () => {

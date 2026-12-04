@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import type { RegisteredApp } from "@/registry/registry";
+import type { PanelTab, PanelViewProps } from "@/tabs/types";
 
 // One lazy component per app, created once so re-renders don't remount it.
 // Shared by AppHost (#/apps/<id>) and page tabs.
@@ -16,23 +17,20 @@ export function lazyFor(app: RegisteredApp): LazyExoticComponent<ComponentType> 
 }
 
 // The same for panel tabs, keyed by the tab's loader.
-const panelCache = new WeakMap<
-  () => Promise<{ default: ComponentType }>,
-  LazyExoticComponent<ComponentType>
->();
+type PanelLoad = PanelTab["load"];
+const panelCache = new WeakMap<PanelLoad, LazyExoticComponent<ComponentType<PanelViewProps>>>();
 
-export function lazyPanel(
-  load: () => Promise<{ default: ComponentType }>,
-): LazyExoticComponent<ComponentType> {
+export function lazyPanel(load: PanelLoad): LazyExoticComponent<ComponentType<PanelViewProps>> {
   let component = panelCache.get(load);
   if (!component) {
-    component = lazy(load);
+    // A view without props simply ignores `sub` / `onSubChange` (only set for `subroutes` tabs).
+    component = lazy(load as () => Promise<{ default: ComponentType<PanelViewProps> }>);
     panelCache.set(load, component);
   }
   return component;
 }
 
 /** Drops a panel's cached lazy component, so a retry imports its chunk again. */
-export function forgetPanel(load: () => Promise<{ default: ComponentType }>): void {
+export function forgetPanel(load: PanelLoad): void {
   panelCache.delete(load);
 }

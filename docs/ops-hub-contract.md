@@ -44,12 +44,13 @@ handle.unmount();                  // or m.unmount(el); idempotent
 | `define` | `() => void` | Defines `<ops-hub>` once. Safe to call any number of times, and with two copies of the bundle on one page. |
 | `OpsHubElement` | class | The custom element, for type checks. |
 | `TAG` | `'ops-hub'` | |
-| `fetchCount` | `(opts?: CountOptions) => Promise<Count>` | Headless Needs-you count for a badge while the element is **not** mounted. No DOM, no timers, no session or token. One `GET data` and one `GET feedback`, in parallel (no fallback to `data.json`), run through the element's own model, so it gives exactly the `{ needsYou, stale }` the element would emit in `ops-hub:count`. Rejects on a network error, a non-200 answer, bad JSON or an abort of `GET data`; keep the last badge then. A failed `GET feedback` (an older action server, a 503) just counts no steering suggestions. |
+| `fetchCount` | `(opts?: CountOptions) => Promise<Count>` | Headless Needs-you count for a badge while the element is **not** mounted. No DOM, no timers, no session or token. One `GET data`, one `GET feedback` and one `GET work`, in parallel (no fallback to `data.json`), run through the element's own model, so it gives exactly the `{ needsYou, stale }` the element would emit in `ops-hub:count`. Rejects on a network error, a non-200 answer, bad JSON or an abort of `GET data`; keep the last badge then. A failed `GET feedback` (an older action server, a 503) just counts no steering suggestions; a failed `GET work` counts no Loops-only inbox rows. |
 
 ```ts
 interface MountOptions {
   apiBase?: string;        // default 'api', resolved against document.baseURI; Commons passes '/ops/api'
   embedded?: boolean;      // Commons passes true
+  view?: string;           // embedded: the view to open, as the `view` attribute below (Commons passes its sub-route)
   theme?: 'light' | 'dark' | 'system';
   forcedColors?: boolean;
   onError?: (err: unknown) => void;   // errors inside the element's own handlers never reach a React error boundary
@@ -91,6 +92,7 @@ Open shadow DOM. The host's CSS custom properties inherit through the shadow bou
 | --- | --- |
 | `api-base` | Where the action server is. Default `api`, resolved against the document, always with a trailing `/`. |
 | `embedded` | Inside a host. No `document.title` writes, no `location.hash` reads or writes, no history writes, no theme toggle, no PWA bits, and no fallback to `data.json` next to the page. No outer horizontal margin, padding or max-width either: the content lines up with the host's column edges (the host owns width and gutters). |
+| `view` | Embedded: the view to show, one of `overview`, `needs`, `approvals`, `queue`, `loops`, `resolve`, `problems`, `usage`, `changes`. Missing or anything else = `overview` (the element always opens on Overview unless told otherwise). Changing it while connected switches the view and moves focus to the view's title; it never restarts the element and fetches nothing. Standalone, the element ignores it and routes by its own hash instead (`#/` = Overview, `#/needs`, `#/queue`, …). An older build ignores it. |
 | `data-theme` | Set by `setTheme`: `light` or `dark`; removed for `system`. |
 | `data-forced-colors` | Set by `setTheme(…, true)`. |
 
@@ -98,7 +100,13 @@ Lifecycle:
 - `connectedCallback` starts the data poll (60 s, **only while the page is visible**), the session retry (60 s) and the
   countdown tick (30 s).
 - `disconnectedCallback` clears every timer and listener and aborts in-flight requests.
-- Changing `api-base` or `embedded` while connected restarts the element.
+- Changing `api-base` or `embedded` while connected restarts the element. Changing `view` does not.
+
+CSS custom property (set by the host on the element, read inside it, never defined by the element):
+
+| Property | Meaning |
+| --- | --- |
+| `--ops-sticky-top` | The height of the host's sticky header (Commons sets it from a ResizeObserver on its header). The element's sidebar sticks below it (`top`, and `max-height: calc(100dvh - …)`), and the element's `scroll-margin-top` uses it so a view change scrolls clear of the header. Unset: `0px` standalone; embedded falls back to `8rem`. |
 
 ## Events
 
@@ -106,8 +114,9 @@ Both bubble and are `composed` (they cross the shadow boundary).
 
 | Event | `detail` | When |
 | --- | --- | --- |
-| `ops-hub:count` | `{ needsYou: number, stale: boolean }` | After the first load, then whenever either value changes. `needsYou` counts **Needs you items only**, never proposals (Ve's decision 7) and never auto-approving items (via-policy veto or merge countdowns, shown calmly under Approvals with Hold). **Steering suggestions** (from `GET feedback`, Accept / Dismiss) are decisions, so they **are** Needs you items and count. **Due ratings** (the "Rate (N)" list after Needs you) are **not** counted. The tab badge is hidden at 0, with no push and no sound. |
+| `ops-hub:count` | `{ needsYou: number, stale: boolean }` | After the first load, then whenever either value changes. `needsYou` counts **Needs you items only**, never proposals (Ve's decision 7) and never auto-approving items (via-policy veto or merge countdowns, shown calmly under Approvals with Hold). **Steering suggestions** (from `GET feedback`, Accept / Dismiss) are decisions, so they **are** Needs you items and count. **Due ratings** (the "Rate (N)" list after Needs you) are **not** counted. **Loops inbox items** (from `GET work`, ops consolidation phase 1) are deduplicated by issue against Ops' own lists: one Ops already shows adds nothing; a Loops-only failed build, question, manual step or build stopped before the merge is a Needs-you row (counted, with a plain "Open in Loops" link); a Loops-only proposal is listed under Approvals (not counted). The tab badge is hidden at 0, with no push and no sound. |
 | `ops-hub:error` | `{ error: unknown }` | A render or handler threw. The same error goes to `onError`. |
+| `ops-hub:navigate` | `{ view: string }` | **Embedded only.** Ve tapped a nav item, tile or view link. The element has already switched to that view (in memory); the host updates its route (`#/tab/ops/<view>`) and may set `view` to the same value, which changes nothing. Standalone, the element writes its own hash instead and emits nothing. Never fired by a `view` attribute change. |
 
 ## What the element calls
 
@@ -120,6 +129,7 @@ All requests go to `<api-base>/…`, same origin, `cache: 'no-store'`.
 | `GET data` | `data.json` | Read-only. Allowed from server-pc too. |
 | `GET proposals` | `{ bodies: { "<repo>#<n>": markdown } }` | Fetched on the first row expand. Rendered escape-first. |
 | `GET feedback` | `{ ok, schema: 1, available, outcomesAt, dueRatings: [{ id, project, kind, title, shippedAt, dueAt, expiresAt }] (≤ 5, oldest first), dueTotal, suggestions: [{ id, project, ts, agent, text }] (≤ 10, newest first), suggestionsTotal, summary: { shipped, workingOn, usefulThisWeek, planUse, problems } \| null }` | Read-only, polled with `data`. Allowed from server-pc too; not audited. Built from `state\outcomes.json` + `feedback.jsonl` + `state\product\<project>\focus-suggestions.jsonl`. No `outcomes.json` yet = `available: false` with empty lists, never an error. An action server without it (404) = no summary strip, no Rate rows, no suggestions. |
+| `GET work` | `{ ok, schema: 1, available, generatedAt, ageMinutes, stale, loopsUrl, inbox: [{ id, kind: 'failed' \| 'review' \| 'input' \| 'deploy-uncertain', loop, repo, issue, title, url, question, since, blocking, autoApproveAt, autoStopped, options: [label] }] (≤ 100), loops: [{ name, repo, state, needsVe, current: { mode, issue, title, url, step, stepState, stepsDone, stepsTotal, startedAt, approval } \| null, lastRun: { result, endedAt } \| null }] }` | Read-only (ops consolidation phase 1), polled with `data`. Allowed from server-pc too; not audited. The action server's cleaned read of `state\work-view.json` (only these fields; issue URLs or nothing). Missing file = `available: false`, never an error. An action server without it (404) = no Loops rows and no "Now" lines. |
 | `POST approve` / `hold` / `unapprove` | `{ repo, number, via?: 'row' \| 'batch', batch? }` with `X-Hub-Token` and `Content-Type: application/json` | **One request acts on one issue.** A 403 `bad token` reloads the session once and retries once. The page never sends a note or a reason with these. |
 | `POST reject` | `{ repo, number, reason: 'not-valuable' \| 'wrong-direction' \| 'later', note?, via? }` (same headers) | The public comment says the reason in words ("Rejected from the ops center: not valuable"). The `note` (≤ 500 chars) stays on server-pc (`feedback.jsonl`) and is **never** posted to GitHub. Without `reason` the server keeps the old behaviour (note appended to the comment); the page always sends one. |
 | `POST rate` | `{ id, value: 'used' \| 'unnoticed' \| 'undo', note? }` (same headers) | One rating of one feature from `dueRatings` (a feature not yet rated). **No GitHub call**: one `feedback.jsonl` line. 404 unknown id, 409 already rated. |
@@ -140,6 +150,8 @@ Action rules (hub `CLAUDE.md`, "Dashboard"; enforced by `dashboard/test/safety.t
   a toast, and the row disappears.
 - **Steering suggestions** in Needs you: Accept / Dismiss send one `suggestion` each and change nothing else.
 - Links are `https` only. A Preview link is rendered only for `https://server-pc.tail0e4194.ts.net` on ports 8460-8464.
+  The one other tailnet link is the Loops page, exactly `https://server-pc.tail0e4194.ts.net:8445/#/apps/loops-queue`
+  (a constant in the page; the server's `loopsUrl` is not trusted). No button acts on a Loops inbox item yet (phase 2).
 
 ## Token roles (drift guard)
 

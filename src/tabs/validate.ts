@@ -3,6 +3,11 @@ import { TAB_ICONS } from "./icons";
 import type { TabDefinition } from "./types";
 
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Whether a URL segment can be a panel sub-route (`#/tab/<id>/<sub>`): kebab-case, at most 40 characters. */
+export function isTabSub(sub: string): boolean {
+  return sub.length <= 40 && ID_PATTERN.test(sub);
+}
 const PRIVATE_HOST = /\.ts\.net$|^localhost$|^127\.|^10\.|^192\.168\./;
 
 /** Whether a link tab's url is allowed: https (not a tailnet/LAN host), `#/...` or a same-origin `/path`. */
@@ -72,6 +77,9 @@ export function validateTab(tab: unknown, file: string, apps: readonly Registere
     }
     if (t.fullWidth !== undefined && typeof t.fullWidth !== "boolean") {
       errors.push(`${where}: fullWidth must be true or false`);
+    }
+    if (t.subroutes !== undefined && typeof t.subroutes !== "boolean") {
+      errors.push(`${where}: subroutes must be true or false`);
     }
     if (t.background !== undefined) {
       if (typeof t.background !== "function") {

@@ -3,17 +3,19 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { registry, type RegisteredApp } from "@/registry/registry";
 import {
+  acceptsSub,
   appsForTab,
   availableTabs,
   defaultTab,
   linkTarget,
   resolveTab,
+  subPath,
   tabPath,
   tabRegistry,
   type RegisteredTab,
 } from "./registry";
 import { defineTab, type AppsTab, type TabDefinition } from "./types";
-import { isAllowedTabUrl, validateTab } from "./validate";
+import { isAllowedTabUrl, isTabSub, validateTab } from "./validate";
 
 const link = defineTab({
   id: "hub",
@@ -198,6 +200,39 @@ describe("panel tabs", () => {
     expect(validateTab({ ...panel, visibility: "public", background }, "view", registry)).toEqual([
       "tabs/defs/view.ts: only a private tab may have background work",
     ]);
+  });
+
+  it("may opt in to sub-routes, #/tab/<id>/<sub>", () => {
+    const withSubs = defineTab({ ...panel, subroutes: true });
+    expect(validateTab(withSubs, "view", registry)).toEqual([]);
+    expect(validateTab({ ...panel, subroutes: "yes" }, "view", registry)).toEqual([
+      "tabs/defs/view.ts: subroutes must be true or false",
+    ]);
+    const tabs = [page, withSubs];
+    expect(acceptsSub(withSubs, "needs")).toBe(true);
+    expect(acceptsSub(panel, "needs")).toBe(false);
+    expect(acceptsSub(page, "needs")).toBe(false);
+    expect(subPath(withSubs, "needs", tabs)).toBe("/tab/view/needs");
+    expect(subPath(withSubs, undefined, tabs)).toBe("/tab/view");
+    expect(subPath(panel, "needs", [page, panel])).toBe("/tab/view");
+    // Even as the default tab, a sub-route needs the tab id in the URL.
+    expect(subPath(withSubs, "queue", [withSubs])).toBe("/tab/view/queue");
+    expect(subPath(withSubs, undefined, [withSubs])).toBe("/");
+  });
+
+  it("accept only kebab-case sub-routes", () => {
+    expect(isTabSub("needs")).toBe(true);
+    expect(isTabSub("usage-2")).toBe(true);
+    for (const bad of ["", "Needs", "a b", "a/b", "-x", "x".repeat(41), "%2e%2e"]) {
+      expect(isTabSub(bad)).toBe(false);
+    }
+  });
+
+  it("only Ops takes sub-routes today", () => {
+    const withSubs = availableTabs(tabRegistry, "private")
+      .filter((t) => t.kind === "panel" && t.subroutes)
+      .map((t) => t.id);
+    expect(withSubs).toEqual(["ops"]);
   });
 
   it("the public site has no tab with background work (no ops polling there)", () => {
