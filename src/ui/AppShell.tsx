@@ -2,10 +2,11 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cx } from "./cx";
 import { HeaderAction } from "./HeaderAction";
+import { SiteHeader } from "./SiteHeader";
 import { SiteMark } from "./SiteMark";
 
 export interface AppShellProps {
-  /** The app name, shown in the top bar as the page's h1. */
+  /** The app name, shown in the header's second row as the page's h1. */
   title: string;
   /** One line under the top bar. */
   description?: ReactNode;
@@ -19,8 +20,9 @@ export interface AppShellProps {
 const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 /**
- * The frame every internal app sits in: a top bar with "← Commons" and the app
- * name, then one content column. Esc goes back to Commons (inside a text field
+ * The frame every internal app sits in: the shared header (SiteHeader, the
+ * homepage's design) with a "← Commons" pill, the badge and the header action,
+ * the app name below them, then one content column. Esc goes back to Commons (inside a text field
  * it first leaves the field).
  */
 export function AppShell({ title, description, wide = false, backTo = "/", children }: AppShellProps) {
@@ -42,16 +44,23 @@ export function AppShell({ title, description, wide = false, backTo = "/", child
 
   return (
     <div className="ui-shell">
-      <header className="ui-topbar">
-        <div className={cx("ui-topbar__inner", wide && "is-wide")}>
-          <Link to={backTo} className="ui-topbar__back">
+      {/* ui-topbar: kept as a hook for header-action styles that target app pages. */}
+      <SiteHeader
+        className="ui-topbar"
+        start={
+          <Link to={backTo} className="ui-header__pill">
             <span aria-hidden="true">←</span> Commons
           </Link>
-          <h1 className="ui-topbar__title">{title}</h1>
-          <SiteMark />
-          <HeaderAction />
-        </div>
-      </header>
+        }
+        end={
+          <>
+            <SiteMark />
+            <HeaderAction />
+          </>
+        }
+      >
+        <h1 className="ui-header__title">{title}</h1>
+      </SiteHeader>
       <main className={cx("ui-column", wide && "is-wide")}>
         {description && <p className="ui-shell__lede">{description}</p>}
         {children}
