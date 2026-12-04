@@ -14,6 +14,7 @@ export { setHeaderAction } from "./headerActionStore";
 export { Input, Select } from "./Input";
 export { ListRow, type ListRowProps } from "./ListRow";
 export { NeedsApi, type NeedsApiProps } from "./NeedsApi";
+export { SiteHeader, type SiteHeaderProps } from "./SiteHeader";
 export { SiteMark } from "./SiteMark";
 export { ThemeToggle } from "./ThemeToggle";
 export { Toast, type ToastProps, type ToastTone } from "./Toast";

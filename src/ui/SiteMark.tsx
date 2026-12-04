@@ -7,7 +7,7 @@ import { isPrivateSite } from "@/site";
 export function SiteMark({ privateSite = isPrivateSite() }: { privateSite?: boolean }) {
   if (!privateSite) return null;
   return (
-    <span className="ui-site-mark" title="The private Commons, on the tailnet only">
+    <span className="ui-badge ui-site-mark" title="The private Commons, on the tailnet only">
       Private
     </span>
   );
