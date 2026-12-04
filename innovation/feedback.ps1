@@ -5,6 +5,10 @@
 #   <spoolRoot>\outbox\<batchId>\batch.json + <itemId>.png   written by commons-api on submit (.tmp-* then rename)
 #   <spoolRoot>\status\<batchId>.json                        written HERE: {schema:1, batchId, state, updatedAt, refs}
 #                                                            state: picked-up | planned | done | rejected
+#                                                            optional extra keys (ignored by older readers):
+#                                                            reason: 'needs-ve' (state rejected: nothing planned, every
+#                                                            item is outside the Commons loop or manual), note: runner
+#                                                            text (counts and app ids only, never feedback text)
 #   <spoolRoot>\processed\<batchId>\                         a handled batch, moved HERE after it is planned
 # Privacy: notes and screenshots never leave server-pc. The session reads a validated copy in
 # <LoopHome>\feedback\<batchId>\; issues get only a neutral summary + ids, rendered here from the session's plan
@@ -40,17 +44,20 @@ function Get-FeedbackStatus {
 
 # Write status\<batchId>.json atomically (temp file in the same folder, then rename). Refs: "owner/repo#n".
 function Set-FeedbackStatus {
-    param([string]$BatchId, [ValidateSet('picked-up', 'planned', 'done', 'rejected')][string]$State, [string[]]$Refs = @())
+    param([string]$BatchId, [ValidateSet('picked-up', 'planned', 'done', 'rejected')][string]$State, [string[]]$Refs = @(),
+        [ValidateSet('', 'needs-ve')][string]$Reason = '', [string]$Note = '')
     if ($BatchId -notmatch $script:FbBatchRx) { throw "bad batch id '$BatchId'" }
     $dir = Get-FbDir status
     if (-not (Test-FbPlainDir $dir)) { throw "status folder $dir is missing (commons-api's feedback-spool.ps1 creates it)" }
     $refs2 = @($Refs | Where-Object { "$_" -match '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}#\d{1,9}$' } | Select-Object -First 20)
     $o = [ordered]@{ schema = 1; batchId = $BatchId; state = $State; updatedAt = [DateTime]::UtcNow.ToString('o'); refs = @($refs2) }
+    if ($Reason) { $o.reason = $Reason }
+    if ($Note) { $nt = ("$Note" -replace '[^ -~]', ' ').Trim(); if ($nt.Length -gt 200) { $nt = $nt.Substring(0, 200) }; $o.note = $nt }
     $tmp = Join-Path $dir ".tmp-$BatchId-$([guid]::NewGuid().ToString('N').Substring(0, 8)).json"
     [IO.File]::WriteAllText($tmp, ($o | ConvertTo-Json -Depth 4 -Compress), (New-Object Text.UTF8Encoding $false))
     $final = Join-Path $dir "$BatchId.json"
     if (Test-Path -LiteralPath $final) { [IO.File]::Replace($tmp, $final, [NullString]::Value) } else { [IO.File]::Move($tmp, $final) }
-    Write-Log "feedback ${BatchId}: status $State$(if ($refs2.Count) { ' (' + ($refs2 -join ', ') + ')' })"
+    Write-Log "feedback ${BatchId}: status $State$(if ($Reason) { " ($Reason)" })$(if ($refs2.Count) { ' (' + ($refs2 -join ', ') + ')' })"
 }
 
 # Validate one batch folder. Returns @{ Ok; Why; Batch; Bytes }. Nothing is trusted: sizes, ids, file names,
@@ -201,7 +208,10 @@ function Test-PlanPrivacy {
 # be lower) or open loop:commons plans of earlier batches (OpenPlans). The runner renders a plain step line and
 # the machine-readable `<!-- loop-deps: {...} -->` marker at the top of every issue (Format-PlanDepsHeader), and
 # the build waits until every dependency is closed with loop:deployed (Limit-QueueByDeps).
-# Returns @{ Plans = [ @{ App; Apps; Title; Body; Labels; Order; Of; Component; Deps } ]; Problems = [string] }.
+# A target app whose items are ALL under notPlanned (outside the Commons loop, e.g. `ops` = the ops hub's own repo, or
+# manual / rule 8) has a plan file with "parts": [] and every item in notPlanned: it opens no issue (NotPlannedApps).
+# Returns @{ Plans = [ @{ App; Apps; Title; Body; Labels; Order; Of; Component; Deps } ]; Problems = [string];
+#            NotPlannedApps = [string]; NotPlannedItems = [string] (items under notPlanned in any plan) }.
 # Nothing is published here; Body has no step line yet (sibling issue numbers are known only while publishing).
 $script:FbComponentRx = '^[a-z0-9][a-z0-9-]{0,39}$'
 $script:FbRefRx = '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}#\d{1,9}$'
@@ -217,7 +227,7 @@ function ConvertTo-FbRef {
 
 function Get-FeedbackPlans {
     param($Pending, [string]$PlanDir, $Shingles, [object[]]$OpenPlans = @())
-    $plans = @(); $problems = @()
+    $plans = @(); $problems = @(); $npApps = @(); $npItems = @()
     $itemIds = @($Pending.Batch.items | ForEach-Object { "$($_.id)" })
     $appOf = @{}; foreach ($it in @($Pending.Batch.items)) { $appOf["$($it.id)"] = "$($it.area.app)" }
     $openRefs = @($OpenPlans | Where-Object { $_ } | ForEach-Object { "$($_.Ref)" })
@@ -235,8 +245,25 @@ function Get-FeedbackPlans {
         $badExtra = @($extra | Where-Object { $_ -notmatch $script:FbAppRx -or $Pending.Apps -notcontains $_ })
         if ($badExtra.Count) { $problems += (& $why "merged app '$($badExtra[0])' is not a target of this batch"); continue }
         $myApps = @($app) + $extra
-        $dup = @($myApps | Where-Object { $a = $_; @($plans | Where-Object { $_.Apps -contains $a }).Count })
+        $dup = @($myApps | Where-Object { $a = $_; (@($plans | Where-Object { $_.Apps -contains $a }).Count) -or ($npApps -contains $a) })
         if ($dup.Count) { $problems += (& $why "a second plan for $($dup[0])"); continue }
+        $parts0 = @($p.parts | Where-Object { $_ })
+        if ($parts0.Count -eq 0) {
+            # nothing to build for these apps: valid only when every one of their items is under notPlanned with a reason
+            $mine = @($itemIds | Where-Object { $myApps -contains $appOf[$_] })
+            $np = @(); $bad = $null
+            foreach ($n in @($p.notPlanned | Where-Object { $_ })) {
+                $rs = "$($n.reason)".Trim()
+                if (-not $rs) { $bad = 'a notPlanned entry has no reason'; break }
+                $r = Test-PlanPrivacy -Text $rs -Shingles $Shingles -MaxChars 1200; if ($r) { $bad = "privacy: $r"; break }
+                foreach ($i in @($n.items)) { if ($mine -contains "$i") { $np += "$i" } }
+            }
+            if (-not $bad -and @($mine | Where-Object { $np -notcontains $_ }).Count) { $bad = 'no parts: every item of the app must be under notPlanned (needs 1..12 parts otherwise)' }
+            if ($bad) { $problems += (& $why $bad); continue }
+            foreach ($i in $mine) { $covered[$i] = $true }
+            $npApps += $myApps; $npItems += $mine
+            continue
+        }
         $title = "$($p.title)".Trim()
         if ($title.Length -lt 5 -or $title.Length -gt 80) { $problems += (& $why 'title must be 5..80 characters'); continue }
         $parts = @($p.parts | Where-Object { $_ })
@@ -275,7 +302,7 @@ function Get-FeedbackPlans {
             $lines += "- [x] **P$k** ($($pa -join '+')) $("$($pt.text)".Trim() -replace '\s+', ' ')  ``items: $($ids -join ' ')``"
         }
         if ($bad) { $problems += (& $why $bad); continue }
-        foreach ($np in @($p.notPlanned | Where-Object { $_ })) { foreach ($i in @($np.items)) { if ($myApps -contains $appOf["$i"]) { $covered["$i"] = $true } } }
+        foreach ($np in @($p.notPlanned | Where-Object { $_ })) { foreach ($i in @($np.items)) { if ($myApps -contains $appOf["$i"]) { $covered["$i"] = $true; $npItems += "$i" } } }
         $size = "$($p.size)"; if (@('small', 'medium') -notcontains $size) { $size = 'medium' }
         $appText = $(if ($extra.Count) { "**$app** (with $(@($extra | ForEach-Object { "**$_**" }) -join ', '))" } else { "**$app**" })
         $body = @(
@@ -300,7 +327,7 @@ function Get-FeedbackPlans {
         $plans += @{ App = $app; Apps = $myApps; Title = "Commons $($app): $t2"; Body = ($body -join "`n"); Labels = $labels; Order = $order; Of = 0; Component = $component; Deps = $deps }
     }
     foreach ($i in $itemIds) { if (-not $covered.ContainsKey($i)) { $problems += "item $i is in no plan part and not under notPlanned" } }
-    foreach ($a in $Pending.Apps) { if (-not @($plans | Where-Object { $_.Apps -contains $a }).Count) { $problems += "no plan for target app $a" } }
+    foreach ($a in $Pending.Apps) { if (-not @($plans | Where-Object { $_.Apps -contains $a }).Count -and $npApps -notcontains $a) { $problems += "no plan for target app $a" } }
     # order: 1..N over the batch's plans (a single plan is step 1 of 1 whatever it says); a sibling dependency
     # must point at a plan of this batch with a lower step, so publishing in step order always knows its number
     $n = @($plans).Count
@@ -324,7 +351,7 @@ function Get-FeedbackPlans {
         }
     }
     $plans = @($plans | Sort-Object { [int]$_.Order }, { $_.App })
-    return @{ Plans = $plans; Problems = $problems }
+    return @{ Plans = $plans; Problems = $problems; NotPlannedApps = @($npApps | Sort-Object -Unique); NotPlannedItems = @($npItems | Sort-Object -Unique) }
 }
 
 # The two lines at the top of a plan issue: the machine-readable marker (for the Ops dashboard) and the plain
@@ -484,6 +511,23 @@ function Complete-FeedbackPlanning {
             if (-not (Test-Path -LiteralPath $to)) { Move-Item -LiteralPath $Pending.Dir -Destination $to; Write-Log "feedback $($Pending.BatchId): moved to processed\" }
         }
     }
+}
+
+# Nothing to plan: every item is under notPlanned (outside the Commons loop or manual). No issue is opened; the
+# batch gets status rejected + reason needs-ve (the inbox shows it as handled by the loop, not planned) and moves
+# to processed\ like a planned one. A normal outcome, not a failure: returns the run note.
+function Complete-FeedbackNeedsVe {
+    param($Pending, [string[]]$Apps = @(), [int]$Items = 0)
+    $what = "needs Ve: $Items item(s) outside the Commons loop$(if (@($Apps).Count) { ' (' + (@($Apps) -join ', ') + ')' })"
+    Set-FeedbackStatus -BatchId $Pending.BatchId -State 'rejected' -Reason 'needs-ve' -Note $what
+    if (Get-Cfg 'feedback.moveProcessed' $true) {
+        $pd = Get-FbDir processed
+        if ((Test-FbPlainDir $pd) -and $Pending.Dir -and (Test-Path -LiteralPath $Pending.Dir)) {
+            $to = Join-Path $pd $Pending.BatchId
+            if (-not (Test-Path -LiteralPath $to)) { Move-Item -LiteralPath $Pending.Dir -Destination $to; Write-Log "feedback $($Pending.BatchId): moved to processed\" }
+        }
+    }
+    return $what
 }
 
 # Close-out: a planned batch becomes 'done' once every issue in its refs is closed and at least one shipped

@@ -398,6 +398,12 @@ contains a link, a path, an image or an HTML comment.
    list it under `notPlanned` with the reason "Manual / needs Ve: <rule-8 item>", and set `manual: true`.
    An item that is unclear, already done on main, or about something that does not exist also goes under
    `notPlanned` with a one-line reason. Every item of the app is in exactly one part or in `notPlanned`.
+   **Outside the Commons loop:** an item whose app or route is not code in these CLONEs is never a part. The
+   main case is `ops` (the Ops tab, `#/tab/ops/...`): it is the ops hub's own repo, not Commons. Put it under
+   `notPlanned` with the reason "Outside the Commons loop: <where it lives, e.g. the ops hub>" and set
+   `manual: true`. When ALL of an app's items are under `notPlanned`, still write its plan file, with
+   `"parts": []` and every item in `notPlanned`: the runner opens no issue for it, and when nothing in the
+   batch is planned it marks the batch as needing Ve. That is a normal outcome, not a failure.
 5. **Size:** `small` when every part is a Size S front-end change; else `medium`. A plan is built in ONE
    build session (at most 12 parts, normally 1 to 4): if the items need more, plan the most valuable ones and
    put the rest under `notPlanned` ("too large for one build; resubmit later").
@@ -452,7 +458,8 @@ contains a link, a path, an image or an HTML comment.
 
 Your final message is the session summary for the log. Its LAST line must be exactly one of:
 
-- `LOOP-RESULT: OK` (the issue was built and deployed, and/or issues were opened, with no failures)
+- `LOOP-RESULT: OK` (the issue was built and deployed, and/or issues were opened, with no failures; also a
+  feedback batch whose plan files put every item under `notPlanned`, e.g. all outside the Commons loop)
 - `LOOP-RESULT: NOTHING-TO-DO` (nothing to do: no slot, nothing worth proposing, or the issue was skipped
   by the server rule; say why)
 - `LOOP-RESULT: FAILED <one-line reason>` (anything failed, was rolled back, or needs the owner)

@@ -207,6 +207,40 @@ $gi2 = { param($Repo, $Number) throw 'gh down' }
 $null = Update-FeedbackCloseouts -GetIssue $gi2
 Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'planned') 'a gh failure changes nothing'
 
+# ---- every item outside the Commons loop: zero-part plans, status needs-ve (normal outcome) ----
+$pdn = Join-Path $tmp 'home\work\plans\needsve'; New-Item -ItemType Directory -Path $pdn -Force | Out-Null
+function Write-PlanN { param([string]$App, $Obj) [IO.File]::WriteAllText((Join-Path $pdn "$App.json"), ($Obj | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false)) }
+function New-PlanN { param([string]$App, $NotPlanned) return [ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = $App; title = "Nothing for $App"; summary = 'Outside the loop.'; manual = $true; component = 'ops'; order = 1; parts = @(); notPlanned = @($NotPlanned) } }
+Write-PlanN 'units' (New-PlanN 'units' @([ordered]@{ items = @('fbi_00000000000000a1'); reason = 'Outside the Commons loop: the ops hub' }))
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems | Where-Object { $_ -match 'no plan for target app server-map' }).Count -eq 1 -and @($rn.Problems | Where-Object { $_ -match 'units' }).Count -eq 0) "a zero-part plan with every item notPlanned covers its app ($(@($rn.Problems) -join '; '))"
+Write-PlanN 'server-map' (New-PlanN 'server-map' @())
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems | Where-Object { $_ -match 'server-map.json: no parts: every item' }).Count -eq 1) "a zero-part plan that leaves an item out is refused ($(@($rn.Problems) -join '; '))"
+Write-PlanN 'server-map' (New-PlanN 'server-map' @([ordered]@{ items = @('fbi_00000000000000a2'); reason = '' }))
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems | Where-Object { $_ -match 'has no reason' }).Count -eq 1) 'a notPlanned entry without a reason is refused'
+Write-PlanN 'server-map' (New-PlanN 'server-map' @([ordered]@{ items = @('fbi_00000000000000a2'); reason = 'server map legend overlaps the chart in dark mode' }))
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems | Where-Object { $_ -match 'privacy' }).Count -eq 1) 'a notPlanned reason quoting the note is refused'
+Write-PlanN 'server-map' (New-PlanN 'server-map' @([ordered]@{ items = @('fbi_00000000000000a2'); reason = 'Manual / needs Ve: a new dependency' }))
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems).Count -eq 0 -and @($rn.Plans).Count -eq 0 -and @($rn.NotPlannedItems).Count -eq 2 -and (@($rn.NotPlannedApps) -join ',') -eq 'server-map,units') "all items notPlanned: no plans, no problems ($(@($rn.Problems) -join '; '))"
+$threw = $false; try { $null = Publish-FeedbackPlans -Pending $p[0] -Result $rn -FreeSlots 0 -WorkDir (Join-Path $tmp 'home\work') -DryRun } catch { $threw = $true }
+Check (-not $threw) 'zero plans need no free slot'
+Write-PlanN 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 1)
+$rn = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdn -Shingles $sh
+Check (@($rn.Problems).Count -eq 0 -and @($rn.Plans).Count -eq 1 -and @($rn.NotPlannedItems) -contains 'fbi_00000000000000a2') "one real plan + one all-notPlanned app: one plan ($(@($rn.Problems) -join '; '))"
+$dn = New-Batch -Id 'fbb_0000000000000005' -Submitted '2026-12-04T21:00:00Z'
+$pn = @(Get-PendingFeedbackBatches | Where-Object { $_.BatchId -eq 'fbb_0000000000000005' })[0]
+$note = Complete-FeedbackNeedsVe -Pending $pn -Apps @('ops') -Items 1
+$st = Get-FeedbackStatus -BatchId 'fbb_0000000000000005'
+Check ($note -eq 'needs Ve: 1 item(s) outside the Commons loop (ops)') "needs-Ve note ($note)"
+Check ($st -and $st.state -eq 'rejected' -and $st.reason -eq 'needs-ve' -and $st.note -eq $note -and @($st.refs).Count -eq 0) 'status: rejected + reason needs-ve + note, no refs'
+Check ((Test-Path (Join-Path $script:FbRoot 'processed\fbb_0000000000000005\batch.json')) -and @(Get-PendingFeedbackBatches | Where-Object { $_.BatchId -eq 'fbb_0000000000000005' }).Count -eq 0) 'a needs-Ve batch moves to processed\ and is not re-planned'
+$null = Update-FeedbackCloseouts -GetIssue { throw 'not called' }
+Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000005').reason -eq 'needs-ve') 'close-out leaves a needs-Ve batch alone'
+
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fail) { Write-Host "TEST-FEEDBACK FAIL ($($script:fail) failed, $($script:pass) passed)"; exit 1 }
 Write-Host "TEST-FEEDBACK PASS ($($script:pass) checks)"
