@@ -186,6 +186,11 @@ describe("panel tabs", () => {
     expect(resolveTab("view", [panel])?.id).toBe("view");
   });
 
+  it("may ask for the full-width column", () => {
+    expect(validateTab({ ...panel, fullWidth: true }, "view", registry)).toEqual([]);
+    expect(validateTab({ ...panel, fullWidth: "yes" }, "view", registry)).toHaveLength(1);
+  });
+
   it("may have background work only when private", () => {
     const background = () => Promise.resolve({ default: () => () => {} });
     expect(validateTab({ ...panel, background }, "view", registry)).toEqual([]);

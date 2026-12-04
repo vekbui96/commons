@@ -70,6 +70,9 @@ export function validateTab(tab: unknown, file: string, apps: readonly Registere
     if (typeof t.load !== "function") {
       errors.push(`${where}: load must be a function returning import("...") of a view`);
     }
+    if (t.fullWidth !== undefined && typeof t.fullWidth !== "boolean") {
+      errors.push(`${where}: fullWidth must be true or false`);
+    }
     if (t.background !== undefined) {
       if (typeof t.background !== "function") {
         errors.push(`${where}: background must be a function returning import("...")`);

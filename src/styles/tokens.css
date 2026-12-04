@@ -125,6 +125,7 @@
   --gutter: 1rem;
   --column: 42.5rem; /* ~680px */
   --column-wide: 68.75rem; /* ~1100px */
+  --column-full: 90rem; /* ~1440px: full-width panel tabs (Ops), from 48rem viewports */
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);

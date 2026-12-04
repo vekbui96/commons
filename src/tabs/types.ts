@@ -67,6 +67,13 @@ export interface PanelTab extends TabBase {
   kind: "panel";
   load: () => Promise<{ default: ComponentType }>;
   /**
+   * Give the tab (and the header above it) the full-width column,
+   * `--column-full` (~1440px), from 48rem viewports, for a view that lays
+   * itself out on its own width (the Ops dashboard). Phones keep the normal
+   * column. Default: the normal ~680px column.
+   */
+  fullWidth?: boolean;
+  /**
    * Optional work that runs from page load while the tab is closed (e.g. the
    * Ops chip badge). A dynamic import of a module whose default export starts
    * it and returns a stop function. Private tabs only (validate.ts), so it

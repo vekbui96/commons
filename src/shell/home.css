@@ -318,10 +318,25 @@ button.site-avatar {
 @media (min-width: 48rem) {
   .home-header__inner {
     padding-block: var(--space-4) var(--space-3);
+    /* The header follows the column out to the full width and back. */
+    transition: max-width var(--duration) var(--ease);
+  }
+
+  /* A full-width panel tab (Ops): header, content and footer share the wider
+     column, so the pill and the badge stay aligned with the content edges.
+     The view inside is fluid; nothing here caps it further. */
+  .home[data-width="full"] :is(.home-header__inner, .home__main, .home__footer) {
+    max-width: calc(var(--column-full) + 2 * var(--gutter));
   }
 
   .home__main {
     padding-block-start: var(--space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-header__inner {
+    transition: none;
   }
 }
 

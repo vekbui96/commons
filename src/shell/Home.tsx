@@ -79,8 +79,11 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
     if (path !== here) navigate(path);
   }
 
+  // A full-width panel tab (Ops) widens the header, content and footer together.
+  const fullWidth = tab?.kind === "panel" && tab.fullWidth === true;
+
   return (
-    <div className="home">
+    <div className="home" data-width={fullWidth ? "full" : undefined}>
       <header className="home-header" data-scrolled={scrolled || undefined}>
         <div className="home-header__inner">
           <div className="home-header__bar">

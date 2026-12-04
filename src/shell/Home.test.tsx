@@ -253,6 +253,16 @@ describe("homepage tabs (private site)", () => {
     expect(screen.getAllByRole("link", { name: "Commons" })).toHaveLength(1);
   });
 
+  it("gives a full-width panel tab (Ops) the wide layout, and only that tab", async () => {
+    const user = userEvent.setup();
+    const { container } = renderSite("/tab/ops", privateTabs);
+    const home = container.querySelector(".home");
+    expect(selectedTab()).toHaveAccessibleName("Ops");
+    expect(home).toHaveAttribute("data-width", "full");
+    await user.click(screen.getByRole("tab", { name: "Profiles" }));
+    expect(home).not.toHaveAttribute("data-width");
+  });
+
   it("shows the Profiles editor as a tab on the private site", async () => {
     renderSite("/tab/profiles", privateTabs);
     expect(selectedTab()).toHaveAccessibleName("Profiles");
