@@ -73,15 +73,15 @@ Check ($null -ne (Test-PlanPrivacy -Text 'open https://example.org/x' -Shingles 
 # ---- plans ----
 $pd = Join-Path $tmp 'home\work\plans\fbb_0000000000000001'; New-Item -ItemType Directory -Path $pd -Force | Out-Null
 function Write-Plan { param([string]$App, $Obj) [IO.File]::WriteAllText((Join-Path $pd "$App.json"), ($Obj | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false)) }
-Write-Plan 'units' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'units'; title = 'Bigger convert button on phones'; summary = 'One tap-target fix on the converter.'; size = 'small'; areas = @('front')
+Write-Plan 'units' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'units'; title = 'Bigger convert button on phones'; summary = 'One tap-target fix on the converter.'; size = 'small'; areas = @('front'); component = 'converter'; order = 1
         parts = @([ordered]@{ id = 'P1'; text = 'Make the convert button a 44px tap target at 390px.'; items = @('fbi_00000000000000a1'); areas = @('front') }) })
 $r = Get-FeedbackPlans -Pending $p[0] -PlanDir $pd -Shingles $sh
 Check (@($r.Problems | Where-Object { $_ -match 'no plan for target app server-map' }).Count -eq 1) 'a target app without a plan is a problem'
-Write-Plan 'server-map' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'server-map'; title = 'Legend overlap in dark mode'; summary = 'server map legend overlaps the chart in dark mode'; size = 'small'; areas = @('front')
+Write-Plan 'server-map' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'server-map'; title = 'Legend overlap in dark mode'; summary = 'server map legend overlaps the chart in dark mode'; size = 'small'; areas = @('front'); component = 'legend'; order = 2
         parts = @([ordered]@{ id = 'P1'; text = 'Move the legend below the chart.'; items = @('fbi_00000000000000a2'); areas = @('front') }) })
 $r = Get-FeedbackPlans -Pending $p[0] -PlanDir $pd -Shingles $sh
 Check (@($r.Problems | Where-Object { $_ -match 'server-map.json: privacy' }).Count -eq 1) 'a plan summary that quotes the note is refused'
-Write-Plan 'server-map' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'server-map'; title = 'Legend overlap in dark mode'; summary = 'Legend placement fix in the dark theme.'; size = 'small'; areas = @('front')
+Write-Plan 'server-map' ([ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'server-map'; title = 'Legend overlap in dark mode'; summary = 'Legend placement fix in the dark theme.'; size = 'small'; areas = @('front'); component = 'legend'; order = 2
         parts = @([ordered]@{ id = 'P1'; text = 'Move the legend below the chart.'; items = @('fbi_00000000000000a2'); areas = @('front') }) })
 $r = Get-FeedbackPlans -Pending $p[0] -PlanDir $pd -Shingles $sh
 Check (@($r.Problems).Count -eq 0 -and @($r.Plans).Count -eq 2) "two clean plans pass ($(@($r.Problems) -join '; '))"
@@ -89,6 +89,93 @@ $u = @($r.Plans | Where-Object { $_.App -eq 'units' })[0]
 Check (($u.Labels -contains 'loop:proposal') -and ($u.Labels -contains 'loop:commons') -and ($u.Labels -contains 'app:units') -and ($u.Labels -contains 'area:front') -and ($u.Labels -contains 'size:small')) "labels: loop:proposal, loop:commons, app:<id>, area:*, size ($($u.Labels -join ','))"
 Check ($u.Title -ceq 'Commons units: Bigger convert button on phones') "issue title is 'Commons <app>: <title>' ($($u.Title))"
 Check ($u.Body -match '- \[x\] \*\*P1\*\*' -and $u.Body -notmatch 'far too small') 'the body lists ticked parts and no note text'
+
+# ---- order, dependencies, merging (loop-deps) ----
+$plain = @{ App = 'units'; Order = 1; Of = 1; Component = 'converter'; Deps = @() }
+$h = Format-PlanDepsHeader -Plan $plain -BatchId 'fbb_0000000000000001'
+Check ($h[0] -ceq '<!-- loop-deps: {"batch":"fbb_0000000000000001","order":1,"of":1,"dependsOn":[],"component":"converter"} -->') "marker, single plan: $($h[0])"
+Check ($h[1] -eq '') 'a single plan with no dependency has no step line'
+$dep = @{ App = 'agent-loops'; Order = 2; Of = 3; Component = 'header'; Deps = @(@{ Kind = 'sibling'; App = 'ops'; Why = 'shared header' }) }
+$h = Format-PlanDepsHeader -Plan $dep -BatchId 'fbb_0000000000000001' -SiblingRefs @{ ops = 'vekbui96/ops-hub#178' }
+Check ($h[0] -ceq '<!-- loop-deps: {"batch":"fbb_0000000000000001","order":2,"of":3,"dependsOn":["vekbui96/ops-hub#178"],"component":"header"} -->') "marker with a dependency: $($h[0])"
+Check ($h[1] -like '**Step 2 of 3 for this feedback batch: waits for #178 (shared header).**') "step line with a dependency: $($h[1])"
+$first = @{ App = 'ops'; Order = 1; Of = 3; Component = 'header'; Deps = @() }
+Check ((Format-PlanDepsHeader -Plan $first -BatchId 'fbb_0000000000000001')[1] -eq '**Step 1 of 3 for this feedback batch. Approve this first.**') 'step 1 says approve this first'
+$pd2 = Get-PlanDeps -Body "x`n$($h[0])`nbody"
+Check ($pd2 -and $pd2.Order -eq 2 -and $pd2.Of -eq 3 -and (@($pd2.DependsOn) -join ',') -eq 'vekbui96/ops-hub#178' -and $pd2.Component -eq 'header') 'Get-PlanDeps reads the marker back'
+Check ($null -eq (Get-PlanDeps -Body 'no marker here')) 'no marker: no dependencies'
+
+$pdx = Join-Path $tmp 'home\work\plans\deps'; New-Item -ItemType Directory -Path $pdx -Force | Out-Null
+function Write-PlanX { param([string]$Name, $Obj) [IO.File]::WriteAllText((Join-Path $pdx "$Name.json"), ($Obj | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false)) }
+function New-PlanX { param([string]$App, [string]$Item, [int]$Order, $DependsOn = @(), [string]$Component = 'legend', $Apps = @(), $Items = $null)
+    if (-not $Items) { $Items = @($Item) }
+    return [ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = $App; apps = @($Apps); title = "Tidy the $App screen"; summary = 'A neutral summary.'; size = 'small'; component = $Component; order = $Order; dependsOn = @($DependsOn)
+        parts = @([ordered]@{ id = 'P1'; text = 'Change the layout and test it.'; items = @($Items); areas = @('front') }) } }
+function Get-PlansX { param($Open = @()) return (Get-FeedbackPlans -Pending $p[0] -PlanDir $pdx -Shingles $sh -OpenPlans $Open) }
+Write-PlanX 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 2 @(@{ on = 'server-map'; why = 'shared legend' }))
+Write-PlanX 'server-map' (New-PlanX 'server-map' 'fbi_00000000000000a2' 1)
+$rx = Get-PlansX
+Check (@($rx.Problems).Count -eq 0) "sibling dependency with a lower order passes ($(@($rx.Problems) -join '; '))"
+Check ((@($rx.Plans | ForEach-Object { $_.App }) -join ',') -eq 'server-map,units') 'plans come back in step order'
+$wd = Join-Path $tmp 'home\work'
+$null = Publish-FeedbackPlans -Pending $p[0] -Result $rx -FreeSlots 6 -WorkDir $wd -DryRun
+$ub = [IO.File]::ReadAllText((Join-Path $wd 'plan-fbb_0000000000000001-units.md'))
+Check ($ub -match 'Step 2 of 2 for this feedback batch: waits for #900001 \(shared legend\)') 'published body: the step line names the sibling issue'
+$ul = @($ub -split "`n")
+Check ($ul[0] -eq '<!-- innovation-loop -->' -and $ul[1] -like '<!-- loop-deps: *' -and $ul[2] -like '**Step 2 of 2*') 'marker and step line sit at the top'
+$sb = [IO.File]::ReadAllText((Join-Path $wd 'plan-fbb_0000000000000001-server-map.md'))
+Check ($sb -match 'Step 1 of 2 for this feedback batch\. Approve this first\.' -and $sb -match '"dependsOn":\[\]') 'published body: step 1 has no dependency'
+Check ($null -eq (Test-NoteLeak -Text $ub -Shingles $sh)) 'the step line and marker quote no note'
+Write-PlanX 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 1 @('server-map'))
+$rx = Get-PlansX
+Check (@($rx.Problems | Where-Object { $_ -match 'orders must be 1\.\.2' }).Count -eq 1) 'two plans with the same order are refused'
+Write-PlanX 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 1 @('server-map')); Write-PlanX 'server-map' (New-PlanX 'server-map' 'fbi_00000000000000a2' 2)
+$rx = Get-PlansX
+Check (@($rx.Problems | Where-Object { $_ -match 'is not lower' }).Count -eq 1) 'a dependency on a later step is refused'
+Write-PlanX 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 2 @('#178')); Write-PlanX 'server-map' (New-PlanX 'server-map' 'fbi_00000000000000a2' 1)
+$rx = Get-PlansX
+Check (@($rx.Problems | Where-Object { $_ -match 'not an open loop:commons plan' }).Count -eq 1) 'a dependency on an issue that is not an open plan is refused'
+$rx = Get-PlansX -Open @(@{ Ref = 'vekbui96/ops-hub#178'; Number = 178; Component = 'header'; Apps = @('ops'); Title = 't' })
+Check (@($rx.Problems).Count -eq 0 -and @($rx.Plans | Where-Object { $_.App -eq 'units' })[0].Deps[0].Why -eq 'header') "an open plan of an earlier batch is a valid dependency, its component is the reason ($(@($rx.Problems) -join '; '))"
+Write-PlanX 'units' (New-PlanX 'units' 'fbi_00000000000000a1' 1 -Component 'Header Bar')
+$rx = Get-PlansX
+Check (@($rx.Problems | Where-Object { $_ -match 'units.json: component' }).Count -eq 1) 'a component that is not lowercase kebab is refused'
+Remove-Item (Join-Path $pdx '*.json')
+Write-PlanX 'units' (New-PlanX 'units' '' 1 -Apps @('server-map') -Items @('fbi_00000000000000a1', 'fbi_00000000000000a2'))
+$rx = Get-PlansX
+$m = @($rx.Plans)[0]
+Check (@($rx.Problems).Count -eq 0 -and @($rx.Plans).Count -eq 1 -and ($m.Labels -contains 'app:units') -and ($m.Labels -contains 'app:server-map')) "two apps merged into one plan ($(@($rx.Problems) -join '; '))"
+Write-PlanX 'server-map' (New-PlanX 'server-map' 'fbi_00000000000000a2' 2)
+Check (@((Get-PlansX).Problems | Where-Object { $_ -match 'a second plan for server-map' }).Count -eq 1) 'an app merged elsewhere cannot have its own plan too'
+
+# ---- the build waits for dependencies (Select-DepsReady) ----
+$mk = { param($o, $deps) (Format-PlanDepsHeader -Plan @{ App = 'x'; Order = $o; Of = 3; Component = 'header'; Deps = @($deps | ForEach-Object { @{ Kind = 'ref'; Ref = $_; Why = '' } }) } -BatchId 'fbb_0000000000000001')[0] }
+$script:gh = @{
+    176 = @{ State = 'OPEN'; Labels = @('approved'); Body = (& $mk 2 @('vekbui96/ops-hub#178')) }
+    177 = @{ State = 'OPEN'; Labels = @('approved'); Body = (& $mk 3 @('vekbui96/ops-hub#178')) }
+    178 = @{ State = 'OPEN'; Labels = @('approved'); Body = (& $mk 1 @()) }
+    150 = @{ State = 'OPEN'; Labels = @('approved'); Body = 'an older plan without a marker' } }
+$script:posted = @()
+$gi3 = { param($Repo, $Number) return $script:gh[[int]$Number] }
+$pc = { param($Number, $Body) $script:posted += [pscustomobject]@{ N = $Number; Body = $Body } }
+$sel = Select-DepsReady -Buildable @(176, 177, 178, 150) -GetIssue $gi3 -PostComment $pc
+Check ((@($sel.Ready) -join ',') -eq '178,150') "only #178 and the unmarked plan are ready, step order first (got $(@($sel.Ready) -join ','))"
+Check (@($sel.Waiting).Count -eq 2 -and @($script:posted).Count -eq 2) 'the two dependants wait, one comment each'
+Check (@($script:posted | Where-Object { $_.Body.StartsWith("<!-- claude-agent -->`n") -and $_.Body -match 'waiting for #178' }).Count -eq 2) 'the waiting comment starts with the claude-agent marker and names #178'
+$null = Select-DepsReady -Buildable @(176, 177) -GetIssue $gi3 -PostComment $pc
+Check (@($script:posted).Count -eq 2) 'a second run posts no second comment'
+$script:gh[178] = @{ State = 'CLOSED'; Labels = @('loop:deployed'); Body = (& $mk 1 @()) }
+$sel = Select-DepsReady -Buildable @(177, 176) -GetIssue $gi3 -PostComment $pc
+Check ((@($sel.Ready) -join ',') -eq '176,177' -and @($script:posted).Count -eq 2) "once #178 shipped both build, in step order (got $(@($sel.Ready) -join ','))"
+$script:gh[178] = @{ State = 'CLOSED'; Labels = @('loop:proposal'); Body = (& $mk 1 @()) }
+$sel = Select-DepsReady -Buildable @(176) -GetIssue $gi3 -PostComment $pc
+Check (@($sel.Ready).Count -eq 0 -and @($script:posted).Count -eq 3 -and $script:posted[2].Body -match 'closed without shipping') 'a dependency closed without shipping: still waits, one new comment saying so'
+$gi4 = { param($Repo, $Number) if ([int]$Number -eq 178) { throw 'gh down' }; return $script:gh[[int]$Number] }
+$sel = Select-DepsReady -Buildable @(176) -GetIssue $gi4 -PostComment $pc
+Check (@($sel.Ready).Count -eq 0) 'a failed dependency check builds nothing (fails closed)'
+$op = @(Get-OpenCommonsPlans -ListIssues { @([pscustomobject]@{ number = 178; title = 'Commons ops: header'; body = (& $mk 1 @()); labels = @([pscustomobject]@{ name = 'loop:proposal' }, [pscustomobject]@{ name = 'app:ops' }) }, [pscustomobject]@{ number = 9; title = 'x'; body = ''; labels = @([pscustomobject]@{ name = 'loop:deployed' }) }) })
+Check ($op.Count -eq 1 -and $op[0].Ref -eq 'vekbui96/ops-hub#178' -and $op[0].Component -eq 'header' -and (@($op[0].Apps) -join ',') -eq 'ops') 'open plans: proposals only, with apps and component'
+
 $threw = $false; try { $null = Publish-FeedbackPlans -Pending $p[0] -Result $r -FreeSlots 1 -WorkDir (Join-Path $tmp 'home\work') -DryRun } catch { $threw = $true }
 Check $threw 'more plans than free slots: nothing is published'
 $null = Publish-FeedbackPlans -Pending $p[0] -Result $r -FreeSlots 6 -WorkDir (Join-Path $tmp 'home\work') -DryRun

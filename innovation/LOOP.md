@@ -367,7 +367,7 @@ checks, plan, branch, gates, PR, merge and deploy. Then you end (section 6).
 ## 5. Phase B: plan one Live feedback batch (plan sessions)
 
 This loop has no free brainstorming. Its only Phase B job is to turn ONE batch of Ve's Live feedback (the
-header's BATCH) into plans: ONE plan per target app (the items' `area.app`), written as JSON files in the
+header's BATCH) into plans: normally ONE plan per target app (the items' `area.app`), written as JSON files in the
 header's PLAN_DIR. **You open no issue.** The runner reads your files, refuses any that fail its privacy or
 coverage checks (feedback.ps1 `Get-FeedbackPlans`), and only then opens one `vekbui96/ops-hub` issue per
 target app (`loop:proposal`, `loop:commons`, `app:<id>`, `area:*`), and marks the batch `planned`.
@@ -408,10 +408,14 @@ contains a link, a path, an image or an HTML comment.
      "schema": 1,
      "batchId": "<BATCH>",
      "app": "<app id>",
+     "apps": [],
      "title": "<5-80 chars, neutral: what will change>",
      "summary": "<1-3 neutral sentences: the plan as a whole>",
      "size": "small",
      "manual": false,
+     "component": "header",
+     "order": 1,
+     "dependsOn": [],
      "parts": [
        { "id": "P1", "text": "<what changes, where (file paths), how it is tested>", "items": ["fbi_..."], "areas": ["front"] }
      ],
@@ -421,6 +425,26 @@ contains a link, a path, an image or an HTML comment.
 
    Ve reads the issue the runner renders from it: parts become ticked checkboxes he can untick before he adds
    `approved` (unticked parts are not built), and `notPlanned` is listed with its reasons.
+
+   **Order, dependencies and merging (every plan file, also a single one).** Before writing, look at all the
+   plans of this batch together and at the header's OPEN_PLANS (open plans of earlier batches):
+   - `component`: the UI or system component the plan changes, lowercase kebab (`header`, `toolbar`, `routing`,
+     `api-feedback`, ...). Plans that change the same component get the same name, so Ops can group them.
+   - Two plans that change the same files or component **overlap**. Where one change really serves both (one
+     shared component, one CSS rule), **merge** them: ONE file named after the main app, with the other
+     target app(s) in `apps` and their items in its parts. Keep them separate when each is a sizeable change
+     of its own; then decide which goes first.
+   - `order`: the recommended approval/build step, 1..N over this batch's plans, each number once (a single
+     plan is 1). Foundations first: the plan that creates something the others reuse is step 1.
+   - `dependsOn`: what must ship before this plan is built: a sibling plan of this batch by its main app id
+     (`"ops"`; its `order` must be lower) or an OPEN_PLANS issue (`"#178"`), optionally as
+     `{ "on": "ops", "why": "shared header" }` (`why`: at most 40 characters, neutral words). Empty when the
+     plan stands alone. Do not invent dependencies: only when building it first would mean doing the other's
+     work twice or conflicting with it. A part's text must not hedge ("if a sibling plan already added
+     it"): with the dependency stated, write the part for the order you chose.
+   The runner puts a plain line at the top of each issue ("Step 2 of 3 for this feedback batch: waits for
+   #178 (shared header).") plus a machine-readable `loop-deps` marker, and the build of an approved plan
+   waits until every dependency is closed as shipped (`loop:deployed`), so Ve can approve them all at once.
 7. End (section 6). In your summary list each plan file (app, parts, items) and every `notPlanned` item with
    its reason; never quote a note there either (the run summary is posted to GitHub).
 
