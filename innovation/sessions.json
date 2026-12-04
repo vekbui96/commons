@@ -1,0 +1,24 @@
+{
+  "_readme": "The owner's file: the model, turn cap and time limit of each kind of claude session (run-loop.ps1 starts one session per job). Edit by hand; the loop only reads it. Missing or empty values fall back to the defaults in gate-rules.ps1 ($SessionDefaults). A build uses build.smallModel when its issue carries one of build.smallLabels, else build.model. A build of an issue with a build.sizeSmallLabels label on a non-Opus model runs with build.sizeSmallMaxTurns and build.sizeSmallMaxBudgetUsd (claude --max-budget-usd; gate-rules.ps1 Get-BuildCaps). run-loop.ps1 -Model / -MaxTurns override every session for one run. Models per step (2026-12-03): routine read-only sessions whose output the runner validates (a memory agent, an observer, a post-deploy QA that blocks nothing) belong on Haiku; builds, proposals and anything that gates a merge stay on Sonnet; Opus only where the build already escalates and the plan budget allows. Each session's model and tokens go into the run data.",
+  "build": {
+    "model": "claude-opus-5-5",
+    "smallModel": "claude-sonnet-5-5",
+    "smallLabels": ["size:small", "test-only"],
+    "maxTurns": 150,
+    "timeoutMinutes": 150,
+    "sizeSmallLabels": ["size:small"],
+    "sizeSmallMaxTurns": 100,
+    "sizeSmallMaxBudgetUsd": 2.5
+  },
+  "propose": {
+    "model": "claude-sonnet-5-5",
+    "maxTurns": 80,
+    "timeoutMinutes": 45,
+    "minMinutes": 15
+  },
+  "review": {
+    "model": "claude-sonnet-5-5",
+    "maxTurns": 120,
+    "timeoutMinutes": 60
+  }
+}
