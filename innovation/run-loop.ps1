@@ -83,7 +83,10 @@ param(
     # the ops hub's plan budget (gate-rules.ps1 Get-PlanBudgetVerdict): -IgnoreBudget for supervised runs
     [switch]$IgnoreBudget,
     [string]$BudgetFile = '',
-    [string]$ClaudeExe = ''
+    [string]$ClaudeExe = '',
+    # PROJECT (commons): a separate feedback spool for a supervised test (-ProposeOnly only), so a test batch never
+    # mixes with the real outbox. Never set by the scheduled task.
+    [string]$FeedbackSpool = ''
 )
 . "$PSScriptRoot\lib.ps1"
 . "$PSScriptRoot\gate-rules.ps1"  # slots, specs, retry rule, precheck, session planning (pure functions)
@@ -93,6 +96,12 @@ param(
 . "$PSScriptRoot\feedback.ps1"
 $script:FeedbackMode = [bool](Get-Cfg 'feedback' $null)
 $script:FbPending = @()
+if ($FeedbackSpool) {
+    if (-not $ProposeOnly) { throw '-FeedbackSpool is for a supervised -ProposeOnly test only' }
+    $fsp = (Resolve-Path -LiteralPath $FeedbackSpool -ErrorAction Stop).Path
+    if ($fsp.TrimEnd('\') -ieq "$($script:FbRoot)".TrimEnd('\')) { throw '-FeedbackSpool must not be the real spool' }
+    $script:FbRoot = $fsp
+}
 # $PSScriptRoot is empty in param() defaults under `powershell -File` on PS 5.1: resolve defaults here.
 if (-not $ClaudeExe) { $ClaudeExe = "$(Get-Cfg 'tools.claude' (Join-Path $script:ProfileDir '.local\bin\claude.exe'))" }
 $ScriptsDir = (Resolve-Path $script:KitDir).Path
@@ -600,6 +609,7 @@ try {
     if ($script:FeedbackMode) {
         try { $co = @(Update-FeedbackCloseouts -DryRun:$DryRun); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
         $script:FbPending = @(Get-PendingFeedbackBatches)
+        if ($FeedbackSpool) { Write-Log "feedback: TEST spool $($script:FbRoot) (-FeedbackSpool; the real outbox is not read)" }
         Write-Log "feedback: $($script:FbPending.Count) batch(es) waiting for a plan$(if ($script:FbPending.Count) { ': ' + (@($script:FbPending | ForEach-Object { "$($_.BatchId) (apps $($_.Apps -join ','))" }) -join '; ') })"
     }
     $pbWanted = $pbOk -and (-not $script:FeedbackMode -or $script:FbPending.Count -gt 0)
