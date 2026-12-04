@@ -191,15 +191,36 @@ function Test-PlanPrivacy {
 }
 
 # ---- plans -> issues -----------------------------------------------------------------------------------
-# The plan session writes <WORK>\plans\<batchId>\<app>.json, one per target app (LOOP.md section 5):
-#   { schema:1, batchId, app, title, summary, size:"small"|"medium", areas:["front"|"api"], manual:false,
+# The plan session writes <WORK>\plans\<batchId>\<app>.json, one per plan (LOOP.md section 5):
+#   { schema:1, batchId, app, apps:["<other app merged in>"], title, summary, size:"small"|"medium", manual:false,
+#     component:"header", order:1, dependsOn:[ "<sibling app>" | "#178" | { on:"<sibling app>|#n", why:"shared header" } ],
 #     parts:[{ id:"P1", text, items:["fbi_..."], areas:["front"] }], notPlanned:[{ items:["fbi_..."], reason }] }
-# Returns @{ Plans = [ @{ App; Title; Body; Labels } ]; Problems = [string] }. Nothing is published here.
+# `app` is the plan's main app; `apps` (optional) are further target apps merged into the same plan because their
+# items overlap. Every target app of the batch is in exactly one plan. `order` is the recommended approval/build
+# step (1..N over the batch's plans); `dependsOn` names sibling plans of this batch (by main app; their order must
+# be lower) or open loop:commons plans of earlier batches (OpenPlans). The runner renders a plain step line and
+# the machine-readable `<!-- loop-deps: {...} -->` marker at the top of every issue (Format-PlanDepsHeader), and
+# the build waits until every dependency is closed with loop:deployed (Limit-QueueByDeps).
+# Returns @{ Plans = [ @{ App; Apps; Title; Body; Labels; Order; Of; Component; Deps } ]; Problems = [string] }.
+# Nothing is published here; Body has no step line yet (sibling issue numbers are known only while publishing).
+$script:FbComponentRx = '^[a-z0-9][a-z0-9-]{0,39}$'
+$script:FbRefRx = '^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}#\d{1,9}$'
+
+# "#178" or "owner/repo#178" -> "owner/repo#178" (hub repo by default), else $null.
+function ConvertTo-FbRef {
+    param([string]$Text)
+    $t = "$Text".Trim()
+    if ($t -match '^#(\d{1,9})$') { return "$($script:HubRepo)#$($Matches[1])" }
+    if ($t -match $script:FbRefRx) { return $t }
+    return $null
+}
+
 function Get-FeedbackPlans {
-    param($Pending, [string]$PlanDir, $Shingles)
+    param($Pending, [string]$PlanDir, $Shingles, [object[]]$OpenPlans = @())
     $plans = @(); $problems = @()
     $itemIds = @($Pending.Batch.items | ForEach-Object { "$($_.id)" })
     $appOf = @{}; foreach ($it in @($Pending.Batch.items)) { $appOf["$($it.id)"] = "$($it.area.app)" }
+    $openRefs = @($OpenPlans | Where-Object { $_ } | ForEach-Object { "$($_.Ref)" })
     $covered = @{}
     $areas = @((Get-Cfg 'repos' @()) | ForEach-Object { "$($_.area)" })
     $files = @(); if (Test-Path -LiteralPath $PlanDir) { $files = @(Get-ChildItem -LiteralPath $PlanDir -Filter '*.json' -File) }
@@ -210,13 +231,35 @@ function Get-FeedbackPlans {
         if ("$($p.schema)" -ne '1' -or "$($p.batchId)" -ne $Pending.BatchId) { $problems += (& $why 'schema/batchId'); continue }
         $app = "$($p.app)"
         if ($app -notmatch $script:FbAppRx -or $Pending.Apps -notcontains $app) { $problems += (& $why "app '$app' is not a target of this batch"); continue }
-        if (@($plans | Where-Object { $_.App -eq $app }).Count) { $problems += (& $why "a second plan for $app"); continue }
+        $extra = @($p.apps | Where-Object { $_ } | ForEach-Object { "$_" } | Where-Object { $_ -ne $app } | Sort-Object -Unique)
+        $badExtra = @($extra | Where-Object { $_ -notmatch $script:FbAppRx -or $Pending.Apps -notcontains $_ })
+        if ($badExtra.Count) { $problems += (& $why "merged app '$($badExtra[0])' is not a target of this batch"); continue }
+        $myApps = @($app) + $extra
+        $dup = @($myApps | Where-Object { $a = $_; @($plans | Where-Object { $_.Apps -contains $a }).Count })
+        if ($dup.Count) { $problems += (& $why "a second plan for $($dup[0])"); continue }
         $title = "$($p.title)".Trim()
         if ($title.Length -lt 5 -or $title.Length -gt 80) { $problems += (& $why 'title must be 5..80 characters'); continue }
         $parts = @($p.parts | Where-Object { $_ })
         if ($parts.Count -lt 1 -or $parts.Count -gt 12) { $problems += (& $why 'needs 1..12 parts'); continue }
-        $bad = $null
-        $text = @($title, "$($p.summary)") + @($parts | ForEach-Object { "$($_.text)" }) + @($p.notPlanned | Where-Object { $_ } | ForEach-Object { "$($_.reason)" })
+        $component = "$($p.component)".Trim()
+        if ($component -notmatch $script:FbComponentRx) { $problems += (& $why 'component must be a short lowercase kebab name (header, toolbar, routing, api-feedback, ...)'); continue }
+        $order = 0; if (-not [int]::TryParse("$($p.order)", [ref]$order)) { $order = 0 }
+        $deps = @(); $bad = $null
+        foreach ($d in @($p.dependsOn | Where-Object { $_ })) {
+            $on = $(if ($d -is [string]) { $d } else { "$($d.on)" }).Trim()
+            $dw = $(if ($d -is [string]) { '' } else { "$($d.why)".Trim() -replace '\s+', ' ' })
+            if ($dw.Length -gt 40) { $bad = "dependsOn '$on': why is over 40 characters"; break }
+            $ref = ConvertTo-FbRef $on
+            if ($ref) {
+                if ($openRefs -notcontains $ref) { $bad = "dependsOn '$on' is not an open loop:commons plan"; break }
+                $deps += @{ Kind = 'ref'; Ref = $ref; Why = $dw }
+            } elseif ($on -match $script:FbAppRx -and $Pending.Apps -contains $on) {
+                if ($myApps -contains $on) { $bad = "dependsOn '$on' is this plan itself"; break }
+                $deps += @{ Kind = 'sibling'; App = $on; Why = $dw }
+            } else { $bad = "dependsOn '$on' is neither a target app of this batch nor an issue ref"; break }
+        }
+        if ($bad) { $problems += (& $why $bad); continue }
+        $text = @($title, "$($p.summary)") + @($parts | ForEach-Object { "$($_.text)" }) + @($p.notPlanned | Where-Object { $_ } | ForEach-Object { "$($_.reason)" }) + @($deps | ForEach-Object { $_.Why })
         foreach ($t in $text) { $r = Test-PlanPrivacy -Text $t -Shingles $Shingles -MaxChars 1200; if ($r) { $bad = $r; break } }
         if ($bad) { $problems += (& $why "privacy: $bad"); continue }
         $planAreas = @()
@@ -225,17 +268,18 @@ function Get-FeedbackPlans {
         foreach ($pt in $parts) {
             $k++
             $ids = @($pt.items | ForEach-Object { "$_" })
-            if ($ids.Count -lt 1 -or @($ids | Where-Object { $itemIds -notcontains $_ -or $appOf[$_] -ne $app }).Count) { $bad = "part $k lists an item that is not this app's"; break }
+            if ($ids.Count -lt 1 -or @($ids | Where-Object { $itemIds -notcontains $_ -or $myApps -notcontains $appOf[$_] }).Count) { $bad = "part $k lists an item that is not this plan's app(s)"; break }
             $pa = @($pt.areas | ForEach-Object { "$_" }); if (@($pa | Where-Object { $areas -notcontains $_ }).Count -or $pa.Count -lt 1) { $bad = "part $k areas must be from: $($areas -join ', ')"; break }
             $planAreas += $pa
             foreach ($i in $ids) { $covered[$i] = $true }
             $lines += "- [x] **P$k** ($($pa -join '+')) $("$($pt.text)".Trim() -replace '\s+', ' ')  ``items: $($ids -join ' ')``"
         }
         if ($bad) { $problems += (& $why $bad); continue }
-        foreach ($np in @($p.notPlanned | Where-Object { $_ })) { foreach ($i in @($np.items)) { if ($appOf["$i"] -eq $app) { $covered["$i"] = $true } } }
+        foreach ($np in @($p.notPlanned | Where-Object { $_ })) { foreach ($i in @($np.items)) { if ($myApps -contains $appOf["$i"]) { $covered["$i"] = $true } } }
         $size = "$($p.size)"; if (@('small', 'medium') -notcontains $size) { $size = 'medium' }
+        $appText = $(if ($extra.Count) { "**$app** (with $(@($extra | ForEach-Object { "**$_**" }) -join ', '))" } else { "**$app**" })
         $body = @(
-            "Plan for **$app** from Live feedback batch ``$($Pending.BatchId)`` (submitted $($Pending.Batch.submittedAt)).",
+            "Plan for $appText from Live feedback batch ``$($Pending.BatchId)`` (submitted $($Pending.Batch.submittedAt)).",
             '',
             "$("$($p.summary)".Trim())",
             '',
@@ -247,40 +291,186 @@ function Get-FeedbackPlans {
             foreach ($np in @($p.notPlanned | Where-Object { $_ })) { $body += "- ``$(@($np.items) -join ' ')``: $("$($np.reason)".Trim() -replace '\s+', ' ')" }
         }
         if ($p.manual) { $body += @('', '**Manual / needs Ve**: part of this needs a change the loop may not make (see LOOP.md rule 8).') }
-        $body += @('', "Size: $size. Repos: $(@($planAreas | Sort-Object -Unique) -join ', '). The notes and screenshots stay on server-pc (Commons, Live feedback inbox).")
-        $labels = @('loop:proposal', "$(Get-Cfg 'hubLabel' 'loop:commons')", "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')$app") + @($planAreas | Sort-Object -Unique | ForEach-Object { "area:$_" })
+        $body += @('', "Size: $size. Repos: $(@($planAreas | Sort-Object -Unique) -join ', '). Component: $component. The notes and screenshots stay on server-pc (Commons, Live feedback inbox).")
+        $prefix = "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')"
+        $labels = @('loop:proposal', "$(Get-Cfg 'hubLabel' 'loop:commons')") + @($myApps | ForEach-Object { "$prefix$_" }) + @($planAreas | Sort-Object -Unique | ForEach-Object { "area:$_" })
         if ($size -eq 'small') { $labels += 'size:small' }
         $t2 = ("$title" -replace ("^(?i)\s*(commons\s+)?" + [regex]::Escape($app) + "\s*:\s*"), '')   # no "Commons units: Units: ..."
         if (-not $t2) { $t2 = "$title" }
-        $plans += @{ App = $app; Title = "Commons $($app): $t2"; Body = ($body -join "`n"); Labels = $labels }
+        $plans += @{ App = $app; Apps = $myApps; Title = "Commons $($app): $t2"; Body = ($body -join "`n"); Labels = $labels; Order = $order; Of = 0; Component = $component; Deps = $deps }
     }
     foreach ($i in $itemIds) { if (-not $covered.ContainsKey($i)) { $problems += "item $i is in no plan part and not under notPlanned" } }
-    foreach ($a in $Pending.Apps) { if (-not @($plans | Where-Object { $_.App -eq $a }).Count) { $problems += "no plan for target app $a" } }
+    foreach ($a in $Pending.Apps) { if (-not @($plans | Where-Object { $_.Apps -contains $a }).Count) { $problems += "no plan for target app $a" } }
+    # order: 1..N over the batch's plans (a single plan is step 1 of 1 whatever it says); a sibling dependency
+    # must point at a plan of this batch with a lower step, so publishing in step order always knows its number
+    $n = @($plans).Count
+    if ($n -eq 1) { $plans[0].Order = 1 }
+    elseif ($n -gt 1) {
+        $orders = @($plans | ForEach-Object { [int]$_.Order } | Sort-Object)
+        if (($orders -join ',') -ne ((1..$n) -join ',')) { $problems += "plan orders must be 1..$n, each once (got $($orders -join ','))" }
+    }
+    foreach ($p in $plans) {
+        $p.Of = $n
+        foreach ($d in @($p.Deps | Where-Object { $_.Kind -eq 'sibling' })) {
+            $target = @($plans | Where-Object { $_.Apps -contains $d.App })[0]
+            if (-not $target) { $problems += "$($p.App): dependsOn '$($d.App)' has no plan"; continue }
+            if ($target.App -ne $d.App) { $d.App = $target.App }
+            if ([int]$target.Order -ge [int]$p.Order) { $problems += "$($p.App): depends on $($target.App), whose order ($($target.Order)) is not lower than its own ($($p.Order))" }
+            if (-not $d.Why) { $d.Why = $target.Component }
+        }
+        foreach ($d in @($p.Deps | Where-Object { $_.Kind -eq 'ref' -and -not $_.Why })) {
+            $op = @($OpenPlans | Where-Object { "$($_.Ref)" -eq $d.Ref })[0]
+            if ($op -and "$($op.Component)") { $d.Why = "$($op.Component)" }
+        }
+    }
+    $plans = @($plans | Sort-Object { [int]$_.Order }, { $_.App })
     return @{ Plans = $plans; Problems = $problems }
 }
 
-# Create the issues (only when every plan passed and there are enough proposal slots). Returns the refs.
+# The two lines at the top of a plan issue: the machine-readable marker (for the Ops dashboard) and the plain
+# step line. SiblingRefs: main app -> "owner/repo#n" of the plans of this batch already published.
+function Format-PlanDepsHeader {
+    param($Plan, [string]$BatchId, [hashtable]$SiblingRefs = @{})
+    $refs = @(); $shown = @()
+    foreach ($d in @($Plan.Deps)) {
+        $ref = $(if ($d.Kind -eq 'ref') { $d.Ref } else { "$($SiblingRefs[$d.App])" })
+        if ("$ref" -notmatch $script:FbRefRx) { throw "no issue ref for dependency $($d.App)$($d.Ref) of $($Plan.App)" }
+        $refs += $ref
+        $short = $(if ($ref.StartsWith("$($script:HubRepo)#")) { '#' + $ref.Split('#')[1] } else { $ref })
+        $shown += "$short$(if ($d.Why) { " ($($d.Why))" })"
+    }
+    if ($BatchId -notmatch $script:FbBatchRx -or "$($Plan.Component)" -notmatch $script:FbComponentRx) { throw 'bad batch id or component' }
+    $dj = (@($refs | ForEach-Object { '"' + $_ + '"' }) -join ',')
+    $marker = "<!-- loop-deps: {""batch"":""$BatchId"",""order"":$([int]$Plan.Order),""of"":$([int]$Plan.Of),""dependsOn"":[$dj],""component"":""$($Plan.Component)""} -->"
+    $o = [int]$Plan.Order; $of = [int]$Plan.Of
+    $step = "Step $o of $of for this feedback batch"
+    if ($shown.Count) {
+        $w = $shown -join ' and '
+        $line = $(if ($of -gt 1) { "**${step}: waits for $w.**" } else { "**Waits for $w.**" })
+        $line += ' Approving it now is fine: it is built automatically once that has shipped.'
+    } elseif ($of -gt 1 -and $o -eq 1) { $line = "**$step. Approve this first.**" }
+    elseif ($of -gt 1) { $line = "**$step.** It does not depend on the other steps." }
+    else { $line = '' }
+    return @($marker, $line)
+}
+
+# Create the issues in step order (only when every plan passed and there are enough proposal slots), so each
+# plan's sibling dependencies already have numbers. Returns the refs.
 function Publish-FeedbackPlans {
     param($Pending, $Result, [int]$FreeSlots, [string]$WorkDir, [switch]$DryRun)
     if (@($Result.Problems).Count) { throw "plans not published: $(@($Result.Problems) -join '; ')" }
     if (@($Result.Plans).Count -gt $FreeSlots) { throw "plans not published: $(@($Result.Plans).Count) plans but only $FreeSlots proposal slot(s) free" }
     $hub = $script:HubRepo
     $refs = @()
-    foreach ($p in @($Result.Plans)) {
+    $sib = @{}
+    $prefix = "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')"
+    foreach ($p in @($Result.Plans | Sort-Object { [int]$_.Order })) {
+        $head = Format-PlanDepsHeader -Plan $p -BatchId $Pending.BatchId -SiblingRefs $sib
+        $top = @($head[0]); if ($head[1]) { $top += @($head[1], '') }
         $bp = Join-Path $WorkDir "plan-$($Pending.BatchId)-$($p.App).md"
-        [IO.File]::WriteAllText($bp, "$($script:Marker)`n$($p.Body)`n", (New-Object Text.UTF8Encoding $false))
-        if ($DryRun) { Write-Log "DRY RUN: would open '$($p.Title)' with labels $($p.Labels -join ',')"; continue }
-        $appLabel = @($p.Labels | Where-Object { $_ -like "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')*" })[0]
-        $null = Invoke-Gh -Arguments @('label', 'create', $appLabel, '-R', $hub, '--color', '0e8a16', '--description', 'Commons loop: target app') -AllowFail -Quiet
+        [IO.File]::WriteAllText($bp, "$($script:Marker)`n$(($top + @($p.Body)) -join "`n")`n", (New-Object Text.UTF8Encoding $false))
+        if ($DryRun) { $sib[$p.App] = "$hub#$(900000 + [int]$p.Order)"; Write-Log "DRY RUN: would open '$($p.Title)' (step $($p.Order) of $($p.Of)) with labels $($p.Labels -join ',')"; continue }
+        foreach ($appLabel in @($p.Labels | Where-Object { $_ -like "$prefix*" })) {
+            $null = Invoke-Gh -Arguments @('label', 'create', $appLabel, '-R', $hub, '--color', '0e8a16', '--description', 'Commons loop: target app') -AllowFail -Quiet
+        }
         $args2 = @('issue', 'create', '-R', $hub, '--title', $p.Title, '--body-file', $bp)
         foreach ($l in $p.Labels) { $args2 += @('--label', $l) }
         $r = Invoke-Gh -Arguments $args2 -Quiet
         $url = "$(@($r.Output) | Select-Object -Last 1)".Trim()
         if ($url -notmatch '/issues/(\d+)$') { throw "gh issue create gave no issue URL for $($p.App)" }
         $refs += "$hub#$($Matches[1])"
-        Write-Log "feedback $($Pending.BatchId): opened $hub#$($Matches[1]) for $($p.App)"
+        $sib[$p.App] = "$hub#$($Matches[1])"
+        Write-Log "feedback $($Pending.BatchId): opened $hub#$($Matches[1]) for $($p.App) (step $($p.Order) of $($p.Of))"
     }
     return $refs
+}
+
+# Open plans of this loop (any batch), for the plan session (OPEN_PLANS) and for checking cross-batch
+# dependencies: @{ Ref; Number; Title; Apps; Component }. Titles are the runner's own neutral text.
+function Get-OpenCommonsPlans {
+    param([scriptblock]$ListIssues)
+    if (-not $ListIssues) {
+        $ListIssues = { @(Get-GhJson @('issue', 'list', '-R', $script:HubRepo, '--label', "$(Get-Cfg 'hubLabel' 'loop:commons')", '--state', 'open', '--limit', '100', '--json', 'number,title,labels,body')) }
+    }
+    $prefix = "$(Get-Cfg 'feedback.appLabelPrefix' 'app:')"
+    $out = @()
+    foreach ($i in @(& $ListIssues | Where-Object { $_ })) {
+        $labels = @($i.labels | ForEach-Object { "$($_.name)" })
+        if ($labels -notcontains 'loop:proposal') { continue }
+        $d = Get-PlanDeps -Body "$($i.body)"
+        $out += @{ Ref = "$($script:HubRepo)#$($i.number)"; Number = [int]$i.number; Title = "$($i.title)"
+            Apps = @($labels | Where-Object { $_.StartsWith($prefix) } | ForEach-Object { $_.Substring($prefix.Length) }); Component = $(if ($d) { $d.Component } else { '' }) }
+    }
+    return $out
+}
+
+# The loop-deps marker of an issue body, or $null: @{ Batch; Order; Of; DependsOn = [refs]; Component }.
+function Get-PlanDeps {
+    param([string]$Body)
+    $m = [regex]::Match("$Body", '<!--\s*loop-deps:\s*(\{[^\r\n]*?\})\s*-->')
+    if (-not $m.Success) { return $null }
+    try { $j = $m.Groups[1].Value | ConvertFrom-Json } catch { return $null }
+    $refs = @($j.dependsOn | Where-Object { "$_" -match $script:FbRefRx } | ForEach-Object { "$_" })
+    $comp = "$($j.component)"; if ($comp -notmatch $script:FbComponentRx) { $comp = '' }
+    return @{ Batch = "$($j.batch)"; Order = [int]"0$($j.order)"; Of = [int]"0$($j.of)"; DependsOn = $refs; Component = $comp }
+}
+
+# Build gate: the approved issues whose dependencies have all shipped (closed with loop:deployed), in step order;
+# the rest wait. Each waiting issue gets ONE `<!-- claude-agent -->` comment per distinct reason (state
+# deps-wait-<n>), never one per run. No marker = no dependency (older plans).
+# GetIssue: { param($Repo, $Number) -> @{ State; Labels; Body } }   PostComment: { param($Number, $Body) }
+function Select-DepsReady {
+    param([int[]]$Buildable = @(), [scriptblock]$GetIssue, [scriptblock]$PostComment, [switch]$DryRun)
+    $hub = $script:HubRepo
+    if (-not $GetIssue) {
+        $GetIssue = {
+            param($Repo, $Number)
+            $j = Get-GhJson @('issue', 'view', "$Number", '-R', $Repo, '--json', 'state,labels,body')
+            return @{ State = "$($j.state)"; Labels = @($j.labels | ForEach-Object { "$($_.name)" }); Body = "$($j.body)" }
+        }
+    }
+    if (-not $PostComment) {
+        $PostComment = {
+            param($Number, $Body)
+            $tmp = Join-Path $script:LoopHome "state\deps-comment-$Number.json"
+            [IO.File]::WriteAllText($tmp, (@{ body = $Body } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+            $null = Invoke-Gh -Arguments @('api', "repos/$hub/issues/$Number/comments", '-X', 'POST', '--input', $tmp) -Quiet
+        }
+    }
+    $ready = @(); $waiting = @()
+    foreach ($n in @($Buildable)) {
+        try {
+            $self = & $GetIssue $hub ([int]$n)
+            $d = Get-PlanDeps -Body "$($self.Body)"
+            $order = 0; if ($d) { $order = [int]$d.Order }
+            $notYet = @(); $dead = @()
+            foreach ($ref in @($(if ($d) { $d.DependsOn } else { @() }))) {
+                $repo, $num = "$ref" -split '#', 2
+                $i = & $GetIssue $repo ([int]$num)
+                $short = $(if ($repo -eq $hub) { "#$num" } else { $ref })
+                if ("$($i.State)" -eq 'CLOSED' -and @($i.Labels) -contains 'loop:deployed') { continue }
+                if ("$($i.State)" -eq 'CLOSED') { $dead += $short } else { $notYet += $short }
+            }
+        } catch {
+            Write-Log "#${n}: dependency check failed, not built this run: $_" 'WARN'
+            $waiting += [pscustomobject]@{ Issue = [int]$n; Why = 'dependency check failed' }
+            continue
+        }
+        if (-not $notYet.Count -and -not $dead.Count) { $ready += [pscustomobject]@{ Issue = [int]$n; Order = $order }; continue }
+        $why = @(); if ($notYet.Count) { $why += "waits for $($notYet -join ', ') to ship" }; if ($dead.Count) { $why += "$($dead -join ', ') closed without shipping" }
+        $whyText = $why -join '; '
+        $waiting += [pscustomobject]@{ Issue = [int]$n; Why = $whyText }
+        $key = "deps-wait-$n"; $rec = Read-State $key
+        if ($rec -and "$($rec.why)" -eq $whyText) { continue }
+        $lines = @('<!-- claude-agent -->')
+        if ($notYet.Count) { $lines += "Approved, waiting for $($notYet -join ' and ') (not shipped yet). The loop builds this automatically once $(if ($notYet.Count -gt 1) { 'they have' } else { 'it has' }) shipped; nothing to do here." }
+        if ($dead.Count) { $lines += "$($dead -join ' and ') $(if ($dead.Count -gt 1) { 'were' } else { 'was' }) closed without shipping, so this plan will not be built while it depends on $(if ($dead.Count -gt 1) { 'them' } else { 'it' }). Ve: close this plan, or ship the dependency first." }
+        if ($DryRun) { Write-Log "DRY RUN: #$n would get a waiting comment ($whyText)"; continue }
+        try { & $PostComment ([int]$n) ($lines -join "`n`n"); Save-State $key @{ issue = [int]$n; why = $whyText; postedUtc = [DateTime]::UtcNow.ToString('o') }; Write-Log "#${n}: $whyText; waiting comment posted" }
+        catch { Write-Log "#${n}: could not post the waiting comment: $_" 'WARN' }
+    }
+    $sorted = @($ready | Sort-Object @{ Expression = { if ($_.Order -gt 0) { $_.Order } else { 999 } } }, Issue | ForEach-Object { [int]$_.Issue })
+    return @{ Ready = $sorted; Waiting = $waiting }
 }
 
 # After the issues exist: status planned (+ refs), then move the batch folder to processed\ (config moveProcessed).

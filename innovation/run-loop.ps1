@@ -174,6 +174,13 @@ function Get-LoopQueue {
         $q = $json | ConvertFrom-Json
         if ($q.PSObject.Properties.Name -contains 'error' -or -not ($q.PSObject.Properties.Name -contains 'slots')) { Write-Log "queue check failed: $json" 'WARN'; return $null }
         Publish-ViaSpecNotices $q
+        # PROJECT (commons): a plan whose dependencies (loop-deps marker) have not shipped is not buildable yet;
+        # the rest are built in step order (feedback.ps1 Select-DepsReady; one waiting comment per reason)
+        if ($script:FeedbackMode -and @($q.buildable).Count) {
+            $dr = Select-DepsReady -Buildable @($q.buildable | ForEach-Object { [int]$_ }) -DryRun:$DryRun
+            if (@($dr.Waiting).Count) { Write-Log "queue: waiting on dependencies: $(@($dr.Waiting | ForEach-Object { "#$($_.Issue) ($($_.Why))" }) -join '; ')" }
+            $q.buildable = @($dr.Ready)
+        }
         return $q
     } catch { Write-Log "queue check failed: $_" 'WARN'; return $null }
 }
@@ -447,7 +454,7 @@ function New-SessionPrompt {
         $sections = Get-PromptSections 'propose'
         $lines += "# $title innovation loop run ${RunId}: proposal session (Phase B)"
         $lines += ''
-        if ($script:FeedbackMode) { $lines += '- JOB: Phase B only (section 5): plan the ONE feedback batch below, one plan file per target app. Open no issue (the runner publishes the plans after its privacy check). Build, merge and deploy nothing. Then end (section 6).' }
+        if ($script:FeedbackMode) { $lines += '- JOB: Phase B only (section 5): plan the ONE feedback batch below, one plan file per target app (or per merged group), with order and dependencies. Open no issue (the runner publishes the plans after its privacy check). Build, merge and deploy nothing. Then end (section 6).' }
         else { $lines += '- JOB: Phase B only (section 5): open the approved specs'' next slices, then new proposals, within the slots. Build, merge and deploy nothing. Then end (section 6).' }
         $lines += @($ExtraLines)
         if ($BuiltLine) { $lines += "- BUILT_THIS_RUN: $BuiltLine   (separate build sessions; mention them in your summary)" }
@@ -844,9 +851,13 @@ try {
                 New-Item -ItemType Directory -Path $planDir -Force | Out-Null
                 $copy = $(if ($DryRun) { Get-FbCopyDir $fb.BatchId } else { Copy-FeedbackBatch -Pending $fb })
                 if (-not $DryRun) { Set-FeedbackStatus -BatchId $fb.BatchId -State 'picked-up' }
+                $openPlans = @(); try { $openPlans = @(Get-OpenCommonsPlans) } catch { Write-Log "open plans: $_" 'WARN' }
+                $fb | Add-Member -NotePropertyName OpenPlans -NotePropertyValue $openPlans -Force
+                $opl = @($openPlans | ForEach-Object { '#{0} [{1}] component={2}: {3}' -f $_.Number, ($_.Apps -join ','), $(if ($_.Component) { $_.Component } else { '?' }), $_.Title })
                 $fbLines = @("- BATCH: $($fb.BatchId)   (target apps: $($fb.Apps -join ', '); $(@($fb.Batch.items).Count) item(s))",
                     "- BATCH_DIR: $copy   (items.md + screenshots; PRIVATE, read-only for you)",
-                    "- PLAN_DIR: $planDir   (write one <app>.json per target app here, LOOP.md section 5)")
+                    "- PLAN_DIR: $planDir   (write one <app>.json per plan here, LOOP.md section 5)",
+                    "- OPEN_PLANS (open loop:commons plans of earlier batches; check overlap and dependencies, LOOP.md section 5 step 6): $(if ($opl.Count) { $opl -join '; ' } else { 'none' })")
             }
             $pp = New-SessionPrompt -Kind 'propose' -SessionModel $sm -Turns ([int]$c.maxTurns) -SessionDeadline ((Get-Date).AddMinutes($minutes)) -Q $qb -CloneLines $cloneLines -LiveHead $liveHead -BuiltLine $builtLine -ExtraLines $fbLines
             if ($DryRun) {
@@ -857,7 +868,7 @@ try {
                 if ($fb) {
                     # the runner, not the session, publishes: every plan must pass Test-PlanPrivacy and cover the batch
                     try {
-                        $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles)
+                        $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles) -OpenPlans @($fb.OpenPlans)
                         $q3 = Get-LoopQueue; $free = 0; if ($q3) { $free = [int]$q3.slots.free }
                         $refs = @(Publish-FeedbackPlans -Pending $fb -Result $res -FreeSlots $free -WorkDir (Join-Path $script:LoopHome 'work'))
                         Complete-FeedbackPlanning -Pending $fb -Refs $refs
