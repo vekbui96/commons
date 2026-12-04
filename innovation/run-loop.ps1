@@ -582,6 +582,7 @@ $exitCode = 1
 $queue = $null; $finalQueue = $null; $res = $null
 $sessions = New-Object System.Collections.ArrayList
 $problems = New-Object System.Collections.ArrayList
+$needsVeNotes = New-Object System.Collections.ArrayList   # PROJECT (commons): normal outcomes that wait on Ve (rundata needsVe)
 $runNotes = New-Object System.Collections.ArrayList
 $serverDeploy = 'none (this project has no server target)'; $serverWhy = ''
 $focus = ''
@@ -871,10 +872,23 @@ try {
                     # the runner, not the session, publishes: every plan must pass Test-PlanPrivacy and cover the batch
                     try {
                         $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles) -OpenPlans @($fb.OpenPlans)
-                        $q3 = Get-LoopQueue; $free = 0; if ($q3) { $free = [int]$q3.slots.free }
-                        $refs = @(Publish-FeedbackPlans -Pending $fb -Result $res -FreeSlots $free -WorkDir (Join-Path $script:LoopHome 'work'))
-                        Complete-FeedbackPlanning -Pending $fb -Refs $refs
-                        [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) planned: $($refs -join ', ')")
+                        if (@($res.Problems).Count -eq 0 -and @($res.Plans).Count -eq 0 -and @($res.NotPlannedItems).Count -gt 0) {
+                            # every item is outside the Commons loop (or manual): no issue, the batch needs Ve; a normal outcome
+                            $nv = Complete-FeedbackNeedsVe -Pending $fb -Apps @($res.NotPlannedApps) -Items @($res.NotPlannedItems).Count
+                            Write-Log "feedback $($fb.BatchId): $nv; no issue opened"
+                            [void]$needsVeNotes.Add("feedback batch $($fb.BatchId): $nv")
+                            [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId): $nv (no issue opened)")
+                            $ls = $sessions[$sessions.Count - 1]
+                            if ($ls.Kind -eq 'propose' -and $ls.EndClass -eq 'session-ended' -and $ls.Status -eq 'FAILED') {
+                                Write-Log "session propose: result FAILED ($($ls.Reason)) counted as OK: the runner accepted the batch as needing Ve"
+                                $ls.Status = 'OK'; $ls.Reason = $nv
+                            }
+                        } else {
+                            $q3 = Get-LoopQueue; $free = 0; if ($q3) { $free = [int]$q3.slots.free }
+                            $refs = @(Publish-FeedbackPlans -Pending $fb -Result $res -FreeSlots $free -WorkDir (Join-Path $script:LoopHome 'work'))
+                            Complete-FeedbackPlanning -Pending $fb -Refs $refs
+                            [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) planned: $($refs -join ', ')")
+                        }
                     } catch {
                         Write-Log "feedback $($fb.BatchId): $_" 'ERROR'
                         [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) NOT planned (attempt $($fb.Attempts + 1) of $($script:FbMaxPlanAttempts)): $_")
@@ -927,6 +941,7 @@ try {
     $finalQueue = Get-LoopQueue
     $waitLine = Format-WaitingOnOwner -Waiting @($finalQueue.waitingOnOwner) -Who $OwnerName
     [void]$sum.Add(''); if ($waitLine) { [void]$sum.Add($waitLine) } else { [void]$sum.Add("Failed, waiting on ${OwnerName}: none") }
+    foreach ($n in $needsVeNotes) { [void]$sum.Add("Needs ${OwnerName}: $n") }
     [void]$sum.Add($res.Line)
     [IO.File]::WriteAllText((Join-Path $script:LoopHome "logs\run-$RunId.summary.txt"), ($sum -join "`r`n"), $utf8)
     $tc = [double]0; $tt = 0; foreach ($s in $sessions) { if ($null -ne $s.Cost) { $tc += [double]$s.Cost }; $tt += [int]$s.Turns }
@@ -934,7 +949,7 @@ try {
     Write-Log ("run total: sessions={0} turns={1} usd={2}" -f $sessions.Count, $tt, $tc.ToString('0.00', [Globalization.CultureInfo]::InvariantCulture))
     $rd = [ordered]@{ runId = $RunId; mode = $mode; status = $res.Status; claudeStarted = ($sessions.Count -gt 0); waitingOnOwner = $waitLine
         sessions = @($sessions | ForEach-Object { [ordered]@{ kind = $_.Kind; issue = $_.Issue; model = $_.Model; endClass = $_.EndClass; status = $_.Status; turns = $_.Turns; cost = $_.Cost } })
-        totals = [ordered]@{ Turns = $tt; Cost = $tc } }
+        totals = [ordered]@{ Turns = $tt; Cost = $tc }; needsVe = @($needsVeNotes) }
     [IO.File]::WriteAllText((Join-Path $script:LoopHome "logs\run-$RunId.rundata.json"), ($rd | ConvertTo-Json -Depth 5), $utf8)
     Write-Log $res.Line
     $allOk = (@($sessions | Where-Object { -not $_.Ok }).Count -eq 0)

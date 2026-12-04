@@ -46,7 +46,10 @@ its own model, turn cap and time limit from [`sessions.json`](sessions.json). Ea
    Sonnet session that writes one plan file per target app. The runner checks every plan (privacy, every
    item in a part or under "Not planned", one plan per app), opens one ops-hub issue per app, writes status
    `planned` with the issue refs (your Live feedback inbox shows them) and moves the batch to `processed\`. A
-   batch that fails planning twice stays `picked-up` and shows in the run summary for you.
+   batch that fails planning twice stays `picked-up` and shows in the run summary for you. A batch whose items
+   are all outside the Commons loop (e.g. app `ops`, the ops hub's own repo) or manual opens no issue: its
+   status becomes `rejected` with `reason: "needs-ve"`, the run stays OK, and the summary and run data
+   (`needsVe`) say "needs Ve: N item(s) outside the Commons loop"; Ops shows it as Needs you.
 
 **Plans and slots.** One issue per target app per batch, labelled `loop:proposal`, `loop:commons`,
 `app:<id>`, `area:front` / `area:api` (and `size:small`). A plan holds one of the 6 slots while it awaits your
