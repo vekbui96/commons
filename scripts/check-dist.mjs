@@ -84,8 +84,19 @@ const loopsInbox = [
   { what: 'loops approval tag ("auto (no objection)")', needles: ["auto (no objection)"] },
 ];
 
+// Live feedback (src/shell/feedback/): the header button, toolbar, capture
+// library and review form. Private build only; main.tsx imports it behind the
+// build-time private literal, so none of it may reach Pages.
+const liveFeedback = [
+  { what: "feedback toolbar module (shell/feedback/FeedbackRoot)", needles: ["shell/feedback/FeedbackRoot"] },
+  { what: "feedback capture module (shell/feedback/capture)", needles: ["shell/feedback/capture"] },
+  { what: 'feedback button label ("Live feedback")', needles: ["Live feedback"] },
+  { what: "screenshot library (modern-screenshot)", needles: ["modern-screenshot"] },
+];
+
 const items = [
   ...privateApps,
+  ...liveFeedback,
   ...privateTabs,
   ...opsHub,
   ...nfcPrivate,

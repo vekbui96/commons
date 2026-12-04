@@ -23,6 +23,12 @@ if (import.meta.env.COMMONS_TARGET === "public" && import.meta.env.VITE_NFC_GATE
   void import("./shell/nfc/early").then((m) => m.startNfcEarly());
 }
 
+// Private build only: the header action and its toolbar. A build-time literal,
+// so the public bundle has neither the import nor its chunk.
+if (import.meta.env.COMMONS_TARGET === "private") {
+  void import("./shell/feedback/start").then((m) => m.startFeedback());
+}
+
 // Hash routing so deep links (#/apps/units) work on GitHub Pages without a
 // server-side fallback.
 createRoot(document.getElementById("root")!).render(

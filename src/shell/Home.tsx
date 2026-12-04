@@ -12,7 +12,7 @@ import {
 } from "@/tabs/registry";
 import type { AppsTab, PageTab, PanelTab, PanelViewProps, TabDefinition } from "@/tabs/types";
 import { useProfile } from "@/profiles/useProfile";
-import { ListRow, ThemeToggle } from "@/ui";
+import { HeaderAction, ListRow, ThemeToggle } from "@/ui";
 import { forgetPanel, lazyFor, lazyPanel } from "./lazyApp";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { useTabBadges } from "./tabBadges";
@@ -113,7 +113,10 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
                 Commons
               </Link>
             </h1>
-            <ProfileAvatar />
+            <div className="home-header__end">
+              <ProfileAvatar />
+              <HeaderAction />
+            </div>
           </div>
           {tabs.length > 0 && (
             <TabCarousel

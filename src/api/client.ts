@@ -218,9 +218,8 @@ export async function sendJson<T>(
   /** Extra request headers (an endpoint's own guard header, for example). */
   extraHeaders: Record<string, string> = {},
 ): Promise<T> {
-  const send = async (fresh: boolean) => {
-    const { csrfToken } = await getSession(base, { fresh });
-    return requestJson<T>(url, {
+  return withToken(base, (csrfToken) =>
+    requestJson<T>(url, {
       method,
       headers: {
         ...extraHeaders,
@@ -228,14 +227,50 @@ export async function sendJson<T>(
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  };
+    }),
+  );
+}
+
+/** Runs a write with the CSRF token; after an API restart (new token) it fetches a fresh one and retries once. */
+async function withToken<T>(base: string | null, send: (csrfToken: string) => Promise<T>): Promise<T> {
   try {
-    return await send(false);
+    return await send((await getSession(base)).csrfToken);
   } catch (err) {
-    if (err instanceof ApiError && err.code === "csrf_token_invalid") return send(true);
+    if (err instanceof ApiError && err.code === "csrf_token_invalid") {
+      return send((await getSession(base, { fresh: true })).csrfToken);
+    }
     throw err;
   }
+}
+
+/**
+ * A write whose body is raw bytes (an image, say) rather than JSON, with the
+ * CSRF token like sendJson. The answer is still JSON.
+ */
+export function sendBinary<T>(
+  url: string,
+  method: "POST" | "PUT",
+  body: Blob,
+  contentType: string,
+  base: string | null = API_BASE,
+): Promise<T> {
+  return withToken(base, (csrfToken) =>
+    requestJson<T>(url, {
+      method,
+      headers: { [TOKEN_HEADER]: csrfToken, "Content-Type": contentType },
+      body,
+    }),
+  );
+}
+
+/** GET a binary answer (an image, say) as a Blob. Errors come back as ApiError, like getJson. */
+export async function getBlob(url: string): Promise<Blob> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    const body = await errorBody(res);
+    throw new ApiError(res.status, typeof body.error === "string" ? body.error : undefined, url, body);
+  }
+  return res.blob();
 }
 
 /**

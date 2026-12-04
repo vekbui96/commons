@@ -22,6 +22,8 @@ import {
   resolveApiBase,
   getSession,
   sendJson,
+  sendBinary,
+  getBlob,
   TOKEN_HEADER,
 } from "./client";
 
@@ -319,5 +321,49 @@ describe("resume tailor AI privacy", () => {
       status: 503,
       code: "policy_not_installed",
     });
+  });
+});
+
+describe("binary requests", () => {
+  const base = "https://api.example";
+
+  it("sendBinary sends the raw body with its type and the CSRF token, and retries once on a new token", async () => {
+    resetSession();
+    const calls: { url: string; init: RequestInit | undefined }[] = [];
+    let tokens = 0;
+    let rejected = false;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith("/api/session")) {
+        tokens += 1;
+        return new Response(JSON.stringify({ ok: true, login: "x", csrfToken: `t${tokens}` }));
+      }
+      if (!rejected) {
+        rejected = true;
+        return new Response(JSON.stringify({ error: "csrf_token_invalid" }), { status: 403 });
+      }
+      return new Response(JSON.stringify({ ok: true, done: 1 }));
+    });
+    const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+    const res = await sendBinary<{ done: number }>(`${base}/api/apps/x/thing`, "PUT", png, "image/png", base);
+    expect(res.done).toBe(1);
+    const writes = calls.filter((c) => c.url.endsWith("/thing"));
+    expect(writes).toHaveLength(2);
+    const headers = writes[1]!.init!.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBe("image/png");
+    expect(headers[TOKEN_HEADER]).toBe("t2");
+    expect(writes[1]!.init!.body).toBe(png);
+    expect(writes[1]!.init!.method).toBe("PUT");
+  });
+
+  it("getBlob returns the body as a Blob and throws ApiError with the code", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.endsWith("/ok")
+        ? new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/png" } })
+        : new Response(JSON.stringify({ ok: false, error: "not_found" }), { status: 404 }),
+    );
+    const blob = await getBlob(`${base}/ok`);
+    expect(blob.size).toBe(3);
+    await expect(getBlob(`${base}/missing`)).rejects.toMatchObject({ status: 404, code: "not_found" });
   });
 });

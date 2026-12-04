@@ -56,6 +56,14 @@
   gap: var(--space-3);
 }
 
+/* The avatar and, on the private build, its header action (src/ui/HeaderAction.tsx). */
+.home-header__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
 /* The "Commons" pill (the page's h1). */
 .home-pill {
   margin: 0;

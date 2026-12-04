@@ -9,6 +9,8 @@ export { AppMark } from "./AppMark";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Card, type CardProps } from "./Card";
 export { Field, type FieldProps } from "./Field";
+export { HeaderAction } from "./HeaderAction";
+export { setHeaderAction } from "./headerActionStore";
 export { Input, Select } from "./Input";
 export { ListRow, type ListRowProps } from "./ListRow";
 export { NeedsApi, type NeedsApiProps } from "./NeedsApi";

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cx } from "./cx";
+import { HeaderAction } from "./HeaderAction";
 import { SiteMark } from "./SiteMark";
 
 export interface AppShellProps {
@@ -48,6 +49,7 @@ export function AppShell({ title, description, wide = false, backTo = "/", child
           </Link>
           <h1 className="ui-topbar__title">{title}</h1>
           <SiteMark />
+          <HeaderAction />
         </div>
       </header>
       <main className={cx("ui-column", wide && "is-wide")}>

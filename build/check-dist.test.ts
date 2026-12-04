@@ -51,3 +51,52 @@ describe("check-dist: resume tailor private screens", () => {
     expect(app).not.toMatch(/^import .*private-ai/m);
   });
 });
+
+describe("check-dist: live feedback", () => {
+  for (const needle of [
+    "shell/feedback/FeedbackRoot",
+    "shell/feedback/capture",
+    "Live feedback",
+    "modern-screenshot",
+  ]) {
+    it(`fails a public build that contains ${needle}`, () => {
+      const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(needle)};` });
+      expect(res.code).toBe(1);
+      expect(res.out).toContain(needle);
+    });
+  }
+
+  it("fails a private build without it", () => {
+    const res = checkDist("private", clean);
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/feedback toolbar module .* is missing/);
+  });
+
+  it("main.tsx loads it only behind the build-time private literal, and names none of the needles", () => {
+    const main = readFileSync(join(ROOT, "src", "main.tsx"), "utf8");
+    expect(main).toMatch(
+      /if \(import\.meta\.env\.COMMONS_TARGET === "private"\) \{\s*void import\("\.\/shell\/feedback\/start"\)/,
+    );
+    expect([...main.matchAll(/shell\/feedback\//g)]).toHaveLength(1);
+    for (const needle of [
+      "shell/feedback/FeedbackRoot",
+      "shell/feedback/capture",
+      "Live feedback",
+      "modern-screenshot",
+    ]) {
+      expect(main).not.toContain(needle);
+    }
+  });
+
+  it("shared code (src/ui, src/api) never names the feedback feature", () => {
+    for (const file of [
+      "ui/HeaderAction.tsx",
+      "ui/headerActionStore.ts",
+      "ui/AppShell.tsx",
+      "api/client.ts",
+    ]) {
+      const text = readFileSync(join(ROOT, "src", file), "utf8");
+      expect(text, file).not.toMatch(/feedback|modern-screenshot/i);
+    }
+  });
+});
