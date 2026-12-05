@@ -4,7 +4,10 @@
 # Interface (commons-api d235590, src/apps/feedback/files.ts; loop.config.json feedback.*):
 #   <spoolRoot>\outbox\<batchId>\batch.json + <itemId>.png   written by commons-api on submit (.tmp-* then rename)
 #   <spoolRoot>\status\<batchId>.json                        written HERE: {schema:1, batchId, state, updatedAt, refs}
-#                                                            state: picked-up | planned | done | rejected
+#                                                            state: picked-up | planned | done | rejected | failed
+#                                                            (failed: planning gave no valid plan after the
+#                                                            in-run repair, or a run stopped mid-planning; reason
+#                                                            needs-ve + a short note, so the Ops view asks Ve)
 #                                                            optional extra keys (ignored by older readers):
 #                                                            reason: 'needs-ve' (state rejected: nothing planned, every
 #                                                            item is outside the Commons loop or manual), note: runner
@@ -25,7 +28,7 @@ $script:FbRoot = "$(Get-Cfg 'feedback.spoolRoot' '')"
 $script:FbBatchRx = "$(Get-Cfg 'feedback.batchIdPattern' '^fbb_[0-9a-f]{16}$')"
 $script:FbItemRx = "$(Get-Cfg 'feedback.itemIdPattern' '^fbi_[0-9a-f]{16}$')"
 $script:FbAppRx = '^[a-z0-9][a-z0-9-]{0,39}$'
-$script:FbStates = @('picked-up', 'planned', 'done', 'rejected')
+$script:FbStates = @('picked-up', 'planned', 'done', 'rejected', 'failed')
 $script:FbMaxPlanAttempts = 2
 $script:FbShingle = 6   # this many consecutive words of a note may never appear in an issue or an added code line
 
@@ -80,7 +83,7 @@ function Get-FeedbackStatus {
 
 # Write status\<batchId>.json atomically (temp file in the same folder, then rename). Refs: "owner/repo#n".
 function Set-FeedbackStatus {
-    param([string]$BatchId, [ValidateSet('picked-up', 'planned', 'done', 'rejected')][string]$State, [string[]]$Refs = @(),
+    param([string]$BatchId, [ValidateSet('picked-up', 'planned', 'done', 'rejected', 'failed')][string]$State, [string[]]$Refs = @(),
         [ValidateSet('', 'needs-ve')][string]$Reason = '', [string]$Note = '')
     if ($BatchId -notmatch $script:FbBatchRx) { throw "bad batch id '$BatchId'" }
     $dir = Get-FbDir status
@@ -150,8 +153,11 @@ function Test-FeedbackBatch {
 }
 
 # Batches that need a plan, oldest submittedAt first: a valid outbox folder with no status file, or one still
-# `picked-up` from a run that published nothing (at most FbMaxPlanAttempts tries, counted in <LoopHome>\state).
+# `picked-up` from a run that stopped mid-planning (at most FbMaxPlanAttempts tries, counted in <LoopHome>\state).
+# Called only while this run holds the loop lock, so a `picked-up` batch here has no live run: it is retried, or,
+# once its tries are used up, marked failed (needs-ve) instead of being skipped silently. -DryRun writes nothing.
 function Get-PendingFeedbackBatches {
+    param([switch]$DryRun)
     $out = @()
     $ob = Get-FbDir outbox
     if (-not $script:FbRoot -or -not (Test-FbPlainDir $ob)) { return @() }
@@ -159,7 +165,12 @@ function Get-PendingFeedbackBatches {
         $st = Get-FeedbackStatus -BatchId $d.Name
         if ($st -and "$($st.state)" -ne 'picked-up') { continue }
         $tries = 0; $rec = Read-State "feedback-$($d.Name)"; if ($rec) { $tries = [int]$rec.attempts }
-        if ($tries -ge $script:FbMaxPlanAttempts) { continue }
+        if ($tries -ge $script:FbMaxPlanAttempts) {
+            if ($st -and -not $DryRun) {
+                try { $null = Set-FeedbackFailed -BatchId $d.Name -Why "planning stopped without a result $tries time(s)" } catch { Write-Log "feedback $($d.Name): could not mark failed: $_" 'WARN' }
+            }
+            continue
+        }
         $v = Test-FeedbackBatch -Dir $d.FullName
         if (-not $v.Ok) { Write-Log "feedback $($d.Name): skipped ($($v.Why))" 'WARN'; continue }
         # an app proposal targets no existing app (its sketches have no area): it needs ONE slot, for its plan
@@ -609,6 +620,51 @@ function Complete-FeedbackNeedsVe {
         }
     }
     return $what
+}
+
+# Planning gave no valid plan (after the in-run repair) or a run stopped mid-planning: status failed + reason
+# needs-ve + a short note (ASCII, ids and counts only, never note text), so the Ops Feedback view shows it as
+# needing Ve instead of "Being planned" forever. The batch stays in outbox\ for a retry (retry-feedback.ps1).
+# Returns the note.
+function Set-FeedbackFailed {
+    param([string]$BatchId, [string]$Why)
+    $w = ("$Why" -replace '\s+', ' ').Trim(); if (-not $w) { $w = 'unknown reason' }
+    $note = "planning failed: $w"
+    if ($note.Length -gt 200) { $note = $note.Substring(0, 197) + '...' }
+    Set-FeedbackStatus -BatchId $BatchId -State 'failed' -Reason 'needs-ve' -Note $note
+    return (("$note" -replace '[^ -~]', ' ').Trim())
+}
+
+# What run-loop.ps1 does after a plan check: 'done' (planned), 'repair' (ONE repair session in this run, the
+# problems fed back), or 'fail' (mark the batch failed, run FAILED). A publish error (gh, slots) is not repairable.
+function Get-PlanRetryDecision {
+    param([string[]]$Problems = @(), [string]$PublishError = '', [bool]$Planned = $false, [bool]$RepairTried = $false, [double]$MinutesLeft = 60, [double]$MinMinutes = 5)
+    $pr = @($Problems | Where-Object { "$_".Trim() })
+    if ($Planned) { return [pscustomobject]@{ Action = 'done'; Why = '' } }
+    if ($PublishError) { return [pscustomobject]@{ Action = 'fail'; Why = ("$PublishError" -replace '^plans not published:\s*', '') } }
+    $list = $(if ($pr.Count) { $pr -join '; ' } else { 'no plan and no reason given' })
+    if ($RepairTried) { return [pscustomobject]@{ Action = 'fail'; Why = "still refused after a repair session: $list" } }
+    if ($MinutesLeft -lt $MinMinutes) { return [pscustomobject]@{ Action = 'fail'; Why = "refused, too little time left for a repair session: $list" } }
+    return [pscustomobject]@{ Action = 'repair'; Why = $list }
+}
+
+# The extra prompt lines for the ONE repair session of a run: the runner's exact problems and the rules they
+# break, so the session fixes the plan files in place. Problems name files, item ids and apps, never note text.
+function Format-PlanRepairLines {
+    param([string[]]$Problems, $Pending)
+    $pr = @($Problems | Where-Object { "$_".Trim() } | Select-Object -First 20 | ForEach-Object { $t = ("$_" -replace '\s+', ' ').Trim(); if ($t.Length -gt 300) { $t = $t.Substring(0, 297) + '...' }; $t })
+    $lines = @(
+        '- REPAIR: the runner REFUSED the plan file(s) you or an earlier session wrote in PLAN_DIR. Do not start over and do not re-read everything: open the plan file(s), fix exactly the problems below, write them back in place, then end (section 6). Open no issue.',
+        "- REPAIR_PROBLEMS: $($pr -join ' | ')",
+        '- REPAIR_RULES: the title is 5..80 characters; the summary, each part text, each notPlanned reason and each dependsOn why are EACH at most 1200 characters (aim for under 700: the summary is 2-4 plain sentences, the detail goes into the parts); no quotes of the notes, no images, local paths, links or HTML comments.')
+    if ("$($Pending.Kind)" -eq 'app-proposal') {
+        $lines += '- REPAIR_SHAPE: exactly ONE file, PLAN_DIR\proposal.json (LOOP.md section 5, "App proposals").'
+    } else {
+        $items = @($Pending.Batch.items | Where-Object { $_ } | ForEach-Object { "$($_.id)=$($_.area.app)" })
+        $lines += "- REPAIR_SHAPE: exactly one plan file per target app ($(@($Pending.Apps) -join ', ')), or an app merged into another plan via `"apps`"; every item below is in exactly one part of its app's plan or under that plan's notPlanned with a reason; a plan whose items are ALL notPlanned has `"parts`": [] (no issue)."
+        $lines += "- REPAIR_ITEMS (id=app; every one must be covered): $($items -join ', ')"
+    }
+    return $lines
 }
 
 # Close-out: a planned batch becomes 'done' once every issue in its refs is closed and at least one shipped

@@ -58,8 +58,13 @@ Check ($st -and $st.state -eq 'picked-up' -and "$($st.schema)" -eq '1') 'status 
 Check (@(Get-ChildItem (Join-Path $script:FbRoot 'status') -Filter '.tmp-*').Count -eq 0) 'no temp status file left behind'
 Check (@(Get-PendingFeedbackBatches).Count -eq 1) 'a picked-up batch is still pending (attempt 1 of 2)'
 $null = Copy-FeedbackBatch -Pending $p[0]
+Check (@(Get-PendingFeedbackBatches -DryRun).Count -eq 0 -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'picked-up') 'after 2 attempts the batch is no longer retried (dry run: status untouched)'
 Check (@(Get-PendingFeedbackBatches).Count -eq 0) 'after 2 attempts the batch is no longer retried'
+$st = Get-FeedbackStatus -BatchId 'fbb_0000000000000001'
+Check ($st -and $st.state -eq 'failed' -and $st.reason -eq 'needs-ve' -and "$($st.note)" -match '^planning failed: planning stopped without a result 2 time') "a picked-up batch with no tries left is marked failed + needs-ve, not skipped silently (got $($st.state) / $($st.note))"
+Check (@(Get-PendingFeedbackBatches).Count -eq 0) 'a failed batch is not re-planned on its own'
 Save-State 'feedback-fbb_0000000000000001' @{ batchId = 'fbb_0000000000000001'; attempts = 0 }
+Set-FeedbackStatus -BatchId 'fbb_0000000000000001' -State 'picked-up'
 
 # ---- privacy ----
 $sh = Get-NoteShingles
@@ -264,6 +269,75 @@ Write-PlanO 'units' (New-PlanO 'units' 'fbi_00000000000000a1' 2 @('front'))
 Write-PlanO 'ops' (New-PlanO 'ops' 'fbi_00000000000000a2' 1 @('front', 'hub-ui'))
 $ro = Get-FeedbackPlans -Pending $pOps -PlanDir $pdo -Shingles $sh
 Check (@($ro.Problems).Count -eq 0 -and (@($ro.Plans | Where-Object { $_.App -eq 'ops' })[0].Labels -contains 'area:front')) "an Ops item may also touch the Commons Ops tab (front + hub-ui) ($(@($ro.Problems) -join '; '))"
+
+# ---- a refused plan: repair prompt lines, then failed (2026-12-05, fbb_d605: a part over 1200 characters hung the batch) ----
+$pdr = Join-Path $tmp 'home\work\plans\repair'; New-Item -ItemType Directory -Path $pdr -Force | Out-Null
+$long = [ordered]@{ schema = 1; batchId = 'fbb_0000000000000001'; app = 'units'; title = 'Bigger convert button'; summary = 'A tap target fix.'; size = 'small'; component = 'units-form'; order = 1
+    parts = @([ordered]@{ id = 'P1'; text = ('Make the button bigger. ' * 60); items = @('fbi_00000000000000a1'); areas = @('front') }) }
+[IO.File]::WriteAllText((Join-Path $pdr 'units.json'), ($long | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+$rr = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdr -Shingles $sh
+$rp = @($rr.Problems)
+Check (@($rp | Where-Object { $_ -match 'units.json: privacy: longer than 1200' }).Count -eq 1 -and @($rp | Where-Object { $_ -match 'no plan for target app server-map' }).Count -eq 1) "an over-long part is refused with the reasons the repair needs ($($rp -join '; '))"
+$rl = @(Format-PlanRepairLines -Problems $rp -Pending $p[0])
+$rt = $rl -join "`n"
+Check ($rt -match '- REPAIR: ' -and $rt -match 'REPAIR_PROBLEMS: .*longer than 1200' -and $rt -match 'at most 1200 characters') 'the repair prompt carries the problems and the 1200-character rule'
+Check ($rt -match 'one plan file per target app \(server-map, units\)' -and $rt -match 'fbi_00000000000000a1=units' -and $rt -match 'fbi_00000000000000a2=server-map') 'the repair prompt lists every target app and every item id'
+Check ($rt -notmatch 'far too small to tap' -and $rt -notmatch 'legend overlaps') 'the repair prompt quotes no note text'
+$many = @(1..30 | ForEach-Object { "problem $_ " + ('x' * 400) })
+$rl2 = @(Format-PlanRepairLines -Problems $many -Pending $p[0]) -join "`n"
+Check (($rl2 -split ' \| ').Count -le 20 -and $rl2 -notmatch ('x' * 301)) 'repair problems are capped (20 of at most 300 characters)'
+$pa = [pscustomobject]@{ BatchId = 'fbb_0000000000000001'; Kind = 'app-proposal'; Batch = $p[0].Batch; Apps = @() }
+Check ((@(Format-PlanRepairLines -Problems @('no proposal.json in PLAN_DIR') -Pending $pa) -join "`n") -match 'exactly ONE file, PLAN_DIR.proposal[.]json') 'an app proposal repair asks for the one proposal.json'
+# the repaired plan passes
+$long.parts[0].text = 'Make the convert button a 44px tap target and test it.'
+[IO.File]::WriteAllText((Join-Path $pdr 'units.json'), ($long | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+Write-PlanX 'server-map' (New-PlanX 'server-map' 'fbi_00000000000000a2' 2) | Out-Null
+Copy-Item -LiteralPath (Join-Path $pdx 'server-map.json') -Destination (Join-Path $pdr 'server-map.json') -Force
+$rr = Get-FeedbackPlans -Pending $p[0] -PlanDir $pdr -Shingles $sh
+Check (@($rr.Problems).Count -eq 0 -and @($rr.Plans).Count -eq 2) "after the repair the plans pass ($(@($rr.Problems) -join '; '))"
+# the run's decision after each plan check (run-loop.ps1): one repair, then fail; publish errors fail at once
+. "$PSScriptRoot\gate-rules.ps1"
+$d = Get-PlanRetryDecision -Problems @('ops.json: privacy: longer than 1200 characters') -RepairTried $false -MinutesLeft 40
+Check ($d.Action -eq 'repair' -and $d.Why -match 'longer than 1200') "first refusal: one repair session ($($d.Action))"
+$d = Get-PlanRetryDecision -Problems @('ops.json: privacy: longer than 1200 characters') -RepairTried $true -MinutesLeft 40
+Check ($d.Action -eq 'fail' -and $d.Why -match '^still refused after a repair session: ops.json') "refused again after the repair: fail ($($d.Why))"
+$d = Get-PlanRetryDecision -Problems @('x') -RepairTried $false -MinutesLeft 2
+Check ($d.Action -eq 'fail' -and $d.Why -match 'too little time') 'no time left for a repair: fail'
+$d = Get-PlanRetryDecision -PublishError 'plans not published: 3 plans but only 1 proposal slot(s) free' -RepairTried $false
+Check ($d.Action -eq 'fail' -and $d.Why -eq '3 plans but only 1 proposal slot(s) free') "a publish error is not repaired ($($d.Why))"
+$d = Get-PlanRetryDecision -Planned $true -RepairTried $true
+Check ($d.Action -eq 'done') 'planned (also after a repair): done'
+$d = Get-PlanRetryDecision -Problems @() -RepairTried $false
+Check ($d.Action -eq 'repair' -and $d.Why -eq 'no plan and no reason given') 'no plan files and no problem text still gets the repair'
+$okSession = [pscustomobject]@{ Kind = 'propose'; Issue = 0; Status = 'OK'; Reason = ''; Ok = $true }
+$rr2 = Get-RunResult -Sessions @($okSession) -Problems @('feedback batch fbb_0000000000000001 not planned: still refused after a repair session')
+Check ($rr2.Status -eq 'FAILED' -and $rr2.Line -match '^LOOP-RESULT: FAILED feedback batch fbb_0000000000000001 not planned') "a batch left unplanned makes the run FAILED even when the session said OK ($($rr2.Line))"
+Check ((Get-RunResult -Sessions @($okSession) -Problems @()).Status -eq 'OK') 'a run without problems stays OK'
+# still refused after the repair: failed + needs-ve + a short ASCII note, batch stays in outbox
+$fn = Set-FeedbackFailed -BatchId 'fbb_0000000000000001' -Why ("still refused after a repair session: units.json: privacy: longer than 1200 characters; " + ('y' * 400))
+$st = Get-FeedbackStatus -BatchId 'fbb_0000000000000001'
+Check ($st -and $st.state -eq 'failed' -and $st.reason -eq 'needs-ve' -and "$($st.note)".Length -le 200 -and "$($st.note)" -match '^planning failed: still refused after a repair') "failed status: state failed, reason needs-ve, note <= 200 characters ($("$($st.note)".Length))"
+Check ($fn -eq "$($st.note)") 'Set-FeedbackFailed returns the note it wrote'
+$null = New-Batch -Id 'fbb_0000000000000007' -Submitted '2026-12-05T01:00:00Z'
+Check (@(Get-PendingFeedbackBatches | Where-Object { $_.BatchId -eq 'fbb_0000000000000007' }).Count -eq 1) 'a fresh batch is pending'
+$null = Set-FeedbackFailed -BatchId 'fbb_0000000000000007' -Why 'x'
+Check (Test-Path (Join-Path $script:FbRoot 'outbox\fbb_0000000000000007\batch.json')) 'a failed batch stays in outbox\ (it can be retried)'
+Check (@(Get-PendingFeedbackBatches | Where-Object { $_.BatchId -eq 'fbb_0000000000000007' }).Count -eq 0) 'a failed batch is not picked up again by itself'
+$null = Update-FeedbackCloseouts -GetIssue { throw 'not called' }
+Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000001').state -eq 'failed') 'close-out leaves a failed batch alone'
+# retry-feedback.ps1: a failed batch is reset (no status, 0 tries) and becomes pending again; a planned one is refused
+Save-State 'feedback-fbb_0000000000000007' @{ batchId = 'fbb_0000000000000007'; attempts = 2 }
+$rf = Join-Path $PSScriptRoot 'retry-feedback.ps1'
+$eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # the refusal case writes to stderr
+$o1 = & powershell -NoProfile -ExecutionPolicy Bypass -File $rf -BatchId 'fbb_0000000000000007' -SpoolRoot $script:FbRoot -DryRun 2>&1 | Out-String
+Check ($LASTEXITCODE -eq 0 -and $o1 -match 'status failed' -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000007').state -eq 'failed') "retry -DryRun reports and changes nothing ($($o1.Trim()))"
+$o2 = & powershell -NoProfile -ExecutionPolicy Bypass -File $rf -BatchId 'fbb_0000000000000007' -SpoolRoot $script:FbRoot 2>&1 | Out-String
+Check ($LASTEXITCODE -eq 0 -and $null -eq (Get-FeedbackStatus -BatchId 'fbb_0000000000000007') -and [int](Read-State 'feedback-fbb_0000000000000007').attempts -eq 0) "retry clears the status and the try counter ($($o2.Trim()))"
+Check (@(Get-PendingFeedbackBatches | Where-Object { $_.BatchId -eq 'fbb_0000000000000007' }).Count -eq 1) 'after a retry the batch is pending again'
+Set-FeedbackStatus -BatchId 'fbb_0000000000000007' -State 'planned' -Refs @('vekbui96/ops-hub#9')
+$o3 = & powershell -NoProfile -ExecutionPolicy Bypass -File $rf -BatchId 'fbb_0000000000000007' -SpoolRoot $script:FbRoot 2>&1 | Out-String
+Check ($LASTEXITCODE -ne 0 -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000007').state -eq 'planned') 'retry refuses a planned batch'
+$ErrorActionPreference = $eap
 
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fail) { Write-Host "TEST-FEEDBACK FAIL ($($script:fail) failed, $($script:pass) passed)"; exit 1 }

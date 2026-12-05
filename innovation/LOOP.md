@@ -521,6 +521,13 @@ contains a link, a path, an image or an HTML comment.
    }
    ```
 
+   Length: the title is 5-80 characters; the summary, EACH part `text`, each `notPlanned` reason and each
+   `dependsOn` why are at most 1200 characters each (the runner refuses the whole plan otherwise). Aim for
+   under 700 per part: what changes, where, how it is tested; split a longer part into two.
+
+   If the runner refuses the plan files it starts ONE repair session with a `REPAIR:` header listing its exact
+   problems: fix only those, in place, and end. A plan still refused after that marks the batch failed for Ve.
+
    Ve reads the issue the runner renders from it: parts become ticked checkboxes he can untick before he adds
    `approved` (unticked parts are not built), and `notPlanned` is listed with its reasons.
 
