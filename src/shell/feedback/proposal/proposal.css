@@ -7,7 +7,8 @@
   padding-top: var(--space-3);
 }
 
-.pp-row__button {
+/* Two classes: outranks the design system's button.ui-listrow__link (width, border 0). */
+.pp-row .pp-row__button {
   width: 100%;
   margin-inline: 0;
   padding-inline: var(--space-3);

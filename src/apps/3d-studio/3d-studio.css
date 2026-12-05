@@ -82,6 +82,11 @@
   gap: var(--space-3);
 }
 
+/* Download links styled as buttons: design-system v1.0.0's ui-button keeps an <a>'s underline. */
+.s3d-downloads .ui-button {
+  text-decoration: none;
+}
+
 .s3d-small {
   min-height: var(--tap);
   padding-inline: var(--space-3);

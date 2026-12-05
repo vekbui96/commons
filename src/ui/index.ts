@@ -1,8 +1,10 @@
 /**
  * The shared component kit. Apps build their UI from these and the semantic
- * tokens in src/styles/tokens.css; see README "How to style a new app".
+ * roles of the shared design system (src/styles/design-system.ts); see README
+ * "How to style a new app". The wrappers only put the shared ui-* classes on the
+ * markup: every component style comes from the package's components.css.
  */
-import "./ui.css";
+import "@vekbui96/design-system/components.css";
 
 export { AppShell, type AppShellProps } from "./AppShell";
 export { AppMark } from "./AppMark";

@@ -5,9 +5,7 @@ import { AppRoutes } from "./shell/AppRoutes";
 import { ProfileProvider } from "./profiles/useProfile";
 import { isPrivateSite } from "./site";
 import { startTabBackgrounds } from "./shell/tabBackgrounds";
-import "./styles/tokens-fonts.css";
-import "./styles/tokens.css";
-import "./styles/base.css";
+import "./styles/design-system";
 
 // The private (tailnet-only) build says so in the tab title too.
 if (isPrivateSite()) document.title = "Commons (private)";

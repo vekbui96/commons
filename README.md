@@ -53,7 +53,7 @@ commons/
 │  ├─ shell/             homepage, app host, routes (hash router)
 │  ├─ api/client.ts      the only module that calls the Commons API
 │  ├─ ui/                shared component kit (AppShell, Button, Input, ...)
-│  └─ styles/            tokens.css, tokens-fonts.css, fonts/, base.css
+│  └─ styles/            design-system.ts (the shared design system's CSS), style guards
 ├─ src/site.ts           which build this is (public / private), from COMMONS_TARGET
 ├─ build/target.ts       the build switch and the private-app exclusion plugin
 ├─ scripts/check-dist.mjs, scripts/deploy-private.ps1
@@ -87,30 +87,41 @@ Windows-style 125% scaling** (`deviceScaleFactor: 1.25`), in **light and dark**.
 
 ## Style system
 
-One global system controls every app's look:
+One global system controls every app's look, and it is shared with the Ops
+dashboard, NFC controls, the portfolio and CardLens: the design system
+[`vekbui96/design-system`](https://github.com/vekbui96/design-system), installed
+as `@vekbui96/design-system` and pinned to a release tag in `package.json`.
+Commons uses its **commons** theme. Commons defines no tokens or component CSS
+of its own; changes go into the design system (Ve's repo), then the pin moves.
 
-- `src/styles/tokens.css`: **primitives** (palette, font stacks, type scale in
-  rem, spacing, radii, shadows) -> **semantic roles** (`--bg`, `--surface`,
-  `--surface-2`, `--text`, `--text-muted`, `--line`, `--line-strong`,
-  `--accent`, `--accent-hover`, `--on-accent`, `--focus`, `--ok`, `--warn`,
-  `--danger` and their `-bg` variants) -> **dark mode**, which redefines roles only.
-  Theme follows `prefers-color-scheme`; the homepage toggle (light / dark /
-  system) is stored in `localStorage`.
-- Palette: warm paper with cobalt blue (`#1f4fbf` light, `#7ea3ff` dark) as the
-  one accent. App icon tiles may use one of five fixed tints
-  (`cobalt`, `indigo`, `steel`, `slate`, `stone`) via the manifest's `tint`.
-- `src/styles/tokens-fonts.css`: self-hosted fonts, all SIL OFL 1.1 (licences in
-  `src/styles/fonts/`): **Newsreader** (headings), **Source Sans 3** (UI),
-  **JetBrains Mono** (numbers, tabular figures), with metric-matched Segoe UI /
-  Helvetica Neue fallbacks to keep layout shift small.
-- `src/ui/`: the kit. `AppShell`, `Button` (primary / secondary / danger),
-  `Input`, `Select`, `Field`, `ListRow`, `Card`, `Toast` + `useToast`,
-  `ThemeToggle`, `AppMark`. 44px tap targets, focus rings, mouse-only hover,
-  forced-colors and reduced-motion support.
-- Guards: `src/styles/guard.test.ts` fails on any hex / `rgb(` / `hsl(` colour,
-  font name or weight below 400 outside `src/styles/tokens*.css` (exception: a
-  `style-guard-allow` comment with a reason). `src/styles/tokens.test.ts` checks
-  WCAG AA contrast (4.5:1 text, 3:1 UI) for the key pairs in both modes.
+- `src/styles/design-system.ts` imports the commons fonts, the shared scale
+  (`tokens.css`), the commons theme and `base.css`; `src/ui/index.ts` imports
+  `components.css` (every `ui-*` class).
+- The theme: **primitives** (palette, font stacks, shadows) -> **semantic roles**
+  (`--bg`, `--surface`, `--surface-2`, `--text`, `--text-muted`, `--line`,
+  `--line-strong`, `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent`,
+  `--focus`, `--ok`, `--warn`, `--danger` and their `-bg` / `-hover` variants) ->
+  **dark mode**, generated once for both `prefers-color-scheme` and
+  `<html data-theme>`. The homepage toggle (light / dark / system) is stored in
+  `localStorage`; `index.html` applies it before first paint.
+- Palette: warm paper with cobalt blue as the one accent. App icon tiles may use
+  one of five fixed tints (`cobalt`, `indigo`, `steel`, `slate`, `stone`) via the
+  manifest's `tint`. Fonts (self-hosted, SIL OFL 1.1, in the package):
+  **Newsreader** (headings), **Source Sans 3** (UI), **JetBrains Mono** (numbers),
+  with metric-matched Segoe UI / Helvetica Neue fallbacks.
+- `src/ui/`: thin React wrappers that put the shared classes on the markup.
+  `AppShell`, `Button` (primary / secondary / danger), `Input`, `Select`, `Field`,
+  `ListRow`, `Card`, `Toast` + `useToast`, `ThemeToggle`, `AppMark`. The package's
+  README lists every class (chips, tabs, switch, dialog, notice, skeleton, ...).
+- Guards: `src/styles/guard.test.ts` fails on colour literals or functions, font
+  names, weights below 400, px above 3px, raw rem spacing, stylesheet `@import`s,
+  a rule that restyles a `ui-*` class (documented exceptions in `UI_EXCEPTIONS`),
+  and a `ui-*` class the package does not ship (exception: a `style-guard-allow`
+  comment with a reason). It also checks the pin is a release tag, installed, and
+  the latest tag (a newer tag warns locally and fails in CI).
+  `src/styles/tokens.test.ts` checks WCAG AA contrast (4.5:1 text, 3:1 UI) for the
+  key pairs in both modes against the pinned theme, and that the Ops and NFC
+  contracts' "Token roles" cover every role the shared components use.
 - Keys: Esc leaves an app (back to its tab); in the tab row, arrows / Home /
   End move between chips and Enter or Space selects. `/` is kept free for a
   future search.

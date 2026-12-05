@@ -1,6 +1,6 @@
 /**
  * The fixed set of app icon tints (blue family + neutrals). Each name has
- * --tint-<name>-bg / --tint-<name>-fg roles in src/styles/tokens.css, in light
+ * --tint-<name>-bg / --tint-<name>-fg roles in the design system's commons theme, in light
  * and dark. Only the homepage icon tile (.ui-mark) uses them.
  */
 export const APP_TINTS = ["cobalt", "indigo", "steel", "slate", "stone"] as const;

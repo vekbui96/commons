@@ -157,20 +157,27 @@ Action rules (hub `CLAUDE.md`, "Dashboard"; enforced by `dashboard/test/safety.t
 
 ## Token roles (drift guard)
 
-The hub's CSS uses **only** these Commons roles. Commons' `tokens.test.ts` asserts that each exists in light and dark,
-and the hub's `dashboard/test/styles.test.ts` asserts that nothing else is used.
+The hub's CSS, and the shared design system component files it imports into its shadow root
+(`@vekbui96/design-system`, pinned tag, `ui-*` classes), use **only** these roles. Commons' `tokens.test.ts` asserts that
+each exists in light and dark, and the hub's `dashboard/test/styles.test.ts` asserts that nothing else is used
+(`dashboard/test/roles.ts` holds the list).
 
 - **Colours:** `--bg`, `--surface`, `--surface-2`, `--text`, `--text-muted`, `--line`, `--line-strong`, `--accent`,
-  `--accent-soft`, `--ok`, `--ok-bg`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--focus`. Info maps to accent.
-- **Scales:**
+  `--accent-hover`, `--accent-soft`, `--on-accent`, `--ok`, `--ok-bg`, `--warn`, `--warn-bg`, `--danger`,
+  `--danger-hover`, `--danger-bg`, `--on-danger`, `--focus`, `--shadow-raised`. Info maps to accent.
+  (`--accent-hover`, `--on-accent`, `--danger-hover`, `--on-danger` and `--shadow-raised` were added 2026-12-05 for the
+  shared button, chip and toast components.)
+- **Scales** (the design system's `tokens.css`, the same on every site):
   - `--space-1` … `--space-24`
   - `--text-sm`, `--text-base`, `--text-md`, `--text-lg`, `--text-xl`, `--text-2xl`, `--text-display`
-  - `--radius-sm`, `--radius`, `--radius-lg`, `--radius-full`
-  - `--tap` (44px)
+  - `--weight-regular`, `--weight-medium`, `--weight-semibold`; `--leading-tight`, `--leading-body`
+  - `--radius-sm`, `--radius`, `--radius-lg`, `--radius-full`, `--hairline`
+  - `--tap` (44px), `--gutter`
+  - `--duration`, `--ease`
   - `--font-sans`, `--font-display`, `--font-mono`
 
-Standalone, the page loads a vendored copy (`dashboard/vendor/commons/`, from `npm run sync-tokens`, with `SOURCE.json`
-holding the commit and sha256 of each file).
+Standalone, the page loads the design system's commons theme itself (`dashboard/src/page.css`: fonts, `tokens.css`,
+`themes/commons.css`); embedded, the element never loads tokens and the host's apply.
 
 Commons rules that apply inside the element:
 - no nested cards;

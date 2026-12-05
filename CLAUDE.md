@@ -105,14 +105,23 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   suggestion. Every UI change is checked at 390px and at 1440px with
   Windows-style 125% scaling (Playwright `deviceScaleFactor: 1.25`), in both
   light and dark (and forced-colors for new controls).
-- **One style system.** Colours, fonts, type, space, radii and shadows live only
-  in `src/styles/tokens.css` (primitives -> semantic roles -> dark roles) and
-  `tokens-fonts.css` (self-hosted OFL fonts). Apps use semantic roles only
-  (`--bg`, `--surface`, `--text`, `--accent`, ...), never primitives.
-  `src/styles/guard.test.ts` fails on any hex/`rgb(`/`hsl(` colour, font name or
-  weight below 400 outside `src/styles/tokens*.css` (exception: a
-  `style-guard-allow` comment with a reason). `tokens.test.ts` checks WCAG AA
-  contrast for the key pairs in both modes; keep it green when changing colours.
+- **One style system, shared.** Colours, fonts, type, space, radii, shadows and every
+  `ui-*` component style come from the design system `@vekbui96/design-system`
+  (commons theme), pinned to a release tag in `package.json`
+  (`github:vekbui96/design-system#vX.Y.Z`). Entry points: `src/styles/design-system.ts`
+  (fonts, scale, theme, base) and `src/ui/index.ts` (`components.css`). `src/ui`
+  components are thin wrappers that only put the shared classes on the markup.
+  Commons defines no tokens or component styles of its own: a new role, variant or
+  component is a design-system change (Ve's repo, `D:\projects\design-system`), then
+  move the pin. **Innovation loops never edit the design system or move its pin.**
+  Apps use semantic roles only (`--bg`, `--surface`, `--text`, `--accent`, ...).
+  `src/styles/guard.test.ts` fails on colour literals or functions, font names, weights
+  below 400, px above 3px, raw rem spacing, stylesheet `@import`s, and any rule that
+  restyles a `ui-*` class beyond its place in the layout (documented exceptions:
+  `UI_EXCEPTIONS` there; line exception: a `style-guard-allow` comment with a reason).
+  It also checks the pin: a release tag, installed, and the latest tag (warns locally,
+  fails in CI). `tokens.test.ts` checks WCAG AA contrast against the pinned theme and
+  that the Ops/NFC contracts' "Token roles" cover every role the shared components use.
 - Plain, light + dark, phone first. No cards nested inside cards. 44px tap
   targets, visible focus, hover only under `@media (hover: hover)`.
 

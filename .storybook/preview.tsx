@@ -1,9 +1,11 @@
 import type { Decorator, Preview } from "@storybook/react-vite";
 import { MemoryRouter } from "react-router-dom";
-import "../src/styles/tokens-fonts.css";
-import "../src/styles/tokens.css";
-import "../src/styles/base.css";
-import "../src/ui/ui.css";
+// The same design system files as src/styles/design-system.ts + src/ui/index.ts.
+import "@vekbui96/design-system/fonts/commons.css";
+import "@vekbui96/design-system/tokens.css";
+import "@vekbui96/design-system/themes/commons.css";
+import "@vekbui96/design-system/base.css";
+import "@vekbui96/design-system/components.css";
 
 /** Light / dark from the toolbar: the same <html data-theme> the site's ThemeToggle sets. */
 const withTheme: Decorator = (Story, context) => {
@@ -30,7 +32,7 @@ const preview: Preview = {
   decorators: [withRouter, withTheme],
   globalTypes: {
     theme: {
-      description: "Theme (the tokens in src/styles/tokens.css)",
+      description: "Theme (the design system's commons theme)",
       toolbar: {
         title: "Theme",
         icon: "mirror",

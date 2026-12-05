@@ -25,6 +25,7 @@ describe("feedback payload", () => {
     for (const ref of LIBRARY_REFS) expect(ref.app).toMatch(APP_ID);
     expect(appForRef("portfolio")).toBe("portfolio");
     expect(appForRef("nfc-controls")).toBe("nfc-controls");
+    expect(appForRef("design-system")).toBe("design-system");
     expect(appForRef(undefined)).toBe("commons");
   });
 

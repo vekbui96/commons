@@ -352,6 +352,7 @@
 }
 
 .pe-switch__control:checked::after {
+  /* style-guard-allow: knob width + its inset (1.25rem + 0.1875rem); goes when this moves to ui-switch. */
   inset-inline-start: calc(100% - 1.4375rem);
   background: var(--on-accent);
 }

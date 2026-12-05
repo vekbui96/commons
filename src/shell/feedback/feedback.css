@@ -51,6 +51,7 @@
 /* ---------- Room for the dock while feedback mode is on ---------- */
 
 :root.has-feedback-dock body {
+  /* style-guard-allow: the dock's height plus the home indicator, not a spacing step. */
   padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
 }
 
@@ -224,7 +225,9 @@
 }
 
 .fb-mobile__frame {
+  /* style-guard-allow: an iPhone-sized preview frame (390 x 844 CSS px), device dimensions. */
   width: min(390px, 100%);
+  /* style-guard-allow: see above. */
   height: min(844px, calc(100dvh - 12rem));
   border: var(--hairline) solid var(--line-strong);
   border-radius: var(--radius-lg);

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 /** A stylesheet without comments, and its innermost rules (selector and declarations). */
 function parse(...path: string[]) {
-  const css = readFileSync(join(process.cwd(), "src", ...path), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = readFileSync(join(process.cwd(), ...path), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
     selector: (m[1] ?? "").trim(),
     body: m[2] ?? "",
@@ -14,9 +14,9 @@ function parse(...path: string[]) {
   return { css, rules };
 }
 
-// The homepage header is the shared SiteHeader: its width lives in ui.css.
-const ui = parse("ui", "ui.css");
-const home = parse("shell", "home.css");
+// The homepage header is the shared SiteHeader: its width lives in the design system's shell.css.
+const ui = parse("node_modules", "@vekbui96", "design-system", "dist", "components", "shell.css");
+const home = parse("src", "shell", "home.css");
 const headerRules = ui.rules.filter((r) => r.selector.includes(".ui-header__inner"));
 
 describe("homepage header width", () => {

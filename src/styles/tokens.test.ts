@@ -1,13 +1,50 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_TINTS } from "@/ui/tints";
 
-const css = readFileSync(fileURLToPath(new URL("./tokens.css", import.meta.url)), "utf8").replace(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-);
+// The tokens Commons runs on come from the shared design system (src/styles/design-system.ts):
+// the commons theme (primitives, light roles, both dark blocks) and the shared scale.
+// The design system checks these too; this keeps the Ops and NFC contracts honest from
+// Commons' side, against the exact version pinned here.
+const DS_DIST = join(process.cwd(), "node_modules", "@vekbui96", "design-system", "dist");
+const css = [join(DS_DIST, "themes", "commons.css"), join(DS_DIST, "tokens.css")]
+  .map((f) => readFileSync(f, "utf8"))
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** Every custom property the package's component CSS and base styles read. */
+function componentTokens(): string[] {
+  const used = ["components.css", "base.css"]
+    .map((f) => readFileSync(join(DS_DIST, f), "utf8"))
+    .join("\n")
+    .matchAll(/var\((--[\w-]+)/g);
+  return [...new Set([...used].map((m) => m[1]!))].sort();
+}
+
+/**
+ * The tokens a contract's "## Token roles" section lists: backticked names, `{a,b}`
+ * groups expanded, and "`--x-a` … `--x-b`" ranges covering every `--x-*` token.
+ */
+function contractTokens(doc: string): { names: string[]; covers: (name: string) => boolean } {
+  const text = readFileSync(join(process.cwd(), "docs", doc), "utf8");
+  const start = text.indexOf("## Token roles");
+  if (start < 0) throw new Error(`${doc}: no "## Token roles" section`);
+  const next = text.indexOf("\n## ", start + 1);
+  const section = text.slice(start, next < 0 ? undefined : next);
+  const expand = (name: string): string[] => {
+    const group = name.match(/\{([^}]+)\}/);
+    if (!group) return [name];
+    return group[1]!.split(",").flatMap((part) => expand(name.replace(group[0], part.trim())));
+  };
+  const names = [...section.matchAll(/`(--[\w{},-]+)`/g)].flatMap((m) => expand(m[1]!));
+  const ranges = [...section.matchAll(/`(--[a-z]+)-[\w]+`\s*…\s*`\1-[\w]+`/g)].map((m) => `${m[1]}-`);
+  return {
+    names,
+    covers: (name) => names.includes(name) || ranges.some((prefix) => name.startsWith(prefix)),
+  };
+}
 
 /** The body of the first `{...}` block after `marker`, braces balanced. */
 function blockAfter(marker: string): string {
@@ -105,82 +142,29 @@ describe("design tokens", () => {
     }
   });
 
-  // docs/nfc-controls-contract.md "Token roles": <nfc-controls> uses only these
-  // (plus the scale tokens), inherited into its shadow DOM. Its own
-  // test/roles.ts holds the same list; renaming one breaks the NFC runner.
-  it("defines every role nfc-controls uses, in light and dark", () => {
-    const colours = [
-      "--bg",
-      "--surface",
-      "--surface-2",
-      "--text",
-      "--text-muted",
-      "--line",
-      "--line-strong",
-      "--accent",
-      "--accent-hover",
-      "--accent-soft",
-      "--on-accent",
-      "--ok",
-      "--ok-bg",
-      "--warn",
-      "--warn-bg",
-      "--danger",
-      "--danger-bg",
-      "--on-danger",
-      "--focus",
-    ];
-    for (const role of colours) {
-      expect(light.has(role), `${role} (light)`).toBe(true);
-      expect(dark.has(role), `${role} (dark)`).toBe(true);
-    }
-  });
+  // The contracts' "Token roles" sections (docs/ops-hub-contract.md, docs/nfc-controls-contract.md):
+  // the Ops hub and <nfc-controls> use only these, inherited into their shadow DOMs, for their own CSS
+  // and the shared ui-* components. Renaming a role breaks the Ops tab or the NFC runner.
+  describe.each(["ops-hub-contract.md", "nfc-controls-contract.md"])("docs/%s Token roles", (doc) => {
+    const listed = contractTokens(doc);
 
-  // docs/ops-hub-contract.md "Token roles": the ops hub's CSS uses only these,
-  // inherited into its shadow DOM. Renaming one breaks the Ops tab.
-  it("defines every role the ops hub uses, in light and dark", () => {
-    const colours = [
-      "--bg",
-      "--surface",
-      "--surface-2",
-      "--text",
-      "--text-muted",
-      "--line",
-      "--line-strong",
-      "--accent",
-      "--accent-soft",
-      "--ok",
-      "--ok-bg",
-      "--warn",
-      "--warn-bg",
-      "--danger",
-      "--danger-bg",
-      "--focus",
-    ];
-    for (const role of colours) {
-      expect(light.has(role), `${role} (light)`).toBe(true);
-      expect(dark.has(role), `${role} (dark)`).toBe(true);
-    }
-    const scales = [
-      "--space-1",
-      "--space-24",
-      "--text-sm",
-      "--text-base",
-      "--text-md",
-      "--text-lg",
-      "--text-xl",
-      "--text-2xl",
-      "--text-display",
-      "--radius-sm",
-      "--radius",
-      "--radius-lg",
-      "--radius-full",
-      "--tap",
-      "--font-sans",
-      "--font-display",
-      "--font-mono",
-    ];
-    for (const name of scales) expect(css, name).toMatch(new RegExp(`${name}\\s*:`));
+    it("lists something", () => {
+      expect(listed.names.length).toBeGreaterThan(20);
+    });
+
+    it("every listed role is defined in light and dark; every listed scale token exists", () => {
+      for (const name of listed.names) {
+        if (light.has(name)) expect(dark.has(name), `${name} (dark)`).toBe(true);
+        else expect(css, name).toMatch(new RegExp(`${name}\\s*:`));
+      }
+    });
+
+    // The Ops hub's list is the hub's own (it imports only some component files; its
+    // dashboard/test/roles.ts and styles.test.ts check that side). The NFC list covers the lot.
+    it.runIf(doc === "nfc-controls-contract.md")("covers every token the shared components use", () => {
+      const missing = componentTokens().filter((name) => !listed.covers(name));
+      expect(missing).toEqual([]);
+    });
   });
 
   describe.each([

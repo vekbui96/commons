@@ -7,7 +7,7 @@
   flex-direction: column;
 }
 
-/* The header is the shared SiteHeader (src/ui/SiteHeader.tsx, ui.css); this
+/* The header is the shared SiteHeader (src/ui/SiteHeader.tsx, the design system's shell.css); this
    file adds only what the homepage needs on top of it. */
 
 /* Keyboard focus moving down the list must not land under the sticky header,
