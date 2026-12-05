@@ -1,0 +1,211 @@
+/* "Propose an app" (private build only, src/shell/feedback/proposal/). Tokens only. */
+
+/* ---------- The dashed last row of an apps tab ---------- */
+
+.pp-row {
+  border-bottom: 0;
+  padding-top: var(--space-3);
+}
+
+.pp-row__button {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: var(--space-3);
+  border: var(--hairline) dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pp-row .ui-listrow__title {
+  color: var(--text-muted);
+}
+
+.pp-row__mark {
+  border: var(--hairline) dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.pp-row__button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .pp-row__button:hover {
+    border-color: var(--accent);
+  }
+  .pp-row__button:hover .pp-row__mark {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+/* ---------- The form (inside the Live feedback dialog look) ---------- */
+
+.pp-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.pp-form .fb-review__lede {
+  margin-bottom: 0;
+}
+
+.pp-summary {
+  min-height: 6.5rem;
+  resize: vertical;
+  font: inherit;
+}
+
+.pp-fieldset {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pp-fieldset > legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.pp-optional {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+/* Full width on phones, so each choice is an easy tap. */
+.pp-segmented {
+  display: flex;
+}
+
+.pp-segmented .ui-segmented__option {
+  flex: 1 1 0;
+}
+
+@media (min-width: 40rem) {
+  .pp-segmented {
+    display: inline-flex;
+    justify-self: start;
+  }
+  .pp-segmented .ui-segmented__option {
+    flex: 0 0 auto;
+    padding-inline: var(--space-4);
+  }
+}
+
+.pp-lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pp-line--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pp-line__remove {
+  margin-inline-end: 0;
+}
+
+.pp-line__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.pp-add {
+  justify-self: start;
+  min-height: var(--tap);
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.pp-sketches {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* A heading for structure, styled like the other field labels. */
+.pp-sketches__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+}
+
+.pp-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.pp-sketch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pp-sketch-actions .ui-button {
+  flex: 1 1 10rem;
+}
+
+@media (min-width: 40rem) {
+  .pp-sketch-actions .ui-button {
+    flex: 0 0 auto;
+  }
+}
+
+.pp-actions--sent {
+  margin-top: 0;
+}
+
+.pp-add:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .pp-add:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (forced-colors: active) {
+  .pp-row__button,
+  .pp-row__mark {
+    border-color: CanvasText;
+  }
+}
+
+.pp-dock .pp-add {
+  justify-self: center;
+  margin-inline-start: 0;
+}
+
+/* The actions bar wraps in reverse: the last child (the problem line) sits on top. */
+.pp-problem {
+  flex: 1 1 100%;
+  margin: 0;
+}

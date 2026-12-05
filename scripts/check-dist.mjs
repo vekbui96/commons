@@ -92,6 +92,16 @@ const liveFeedback = [
   { what: "feedback capture module (shell/feedback/capture)", needles: ["shell/feedback/capture"] },
   { what: 'feedback button label ("Live feedback")', needles: ["Live feedback"] },
   { what: "screenshot library (modern-screenshot)", needles: ["modern-screenshot"] },
+  // "Propose an app" (src/shell/feedback/proposal/): the dashed homepage row and its form.
+  { what: "app proposal module (shell/feedback/proposal)", needles: ["shell/feedback/proposal"] },
+  {
+    what: 'app proposal row ("Propose a private app")',
+    needles: ["Propose a private app", "Propose a public app"],
+  },
+  {
+    what: 'app proposal confirmation ("Claude will write a plan")',
+    needles: ["Claude will write a plan for you to approve"],
+  },
 ];
 
 const items = [

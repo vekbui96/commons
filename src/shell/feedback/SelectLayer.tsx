@@ -6,13 +6,20 @@ export interface SelectLayerProps {
   /** A box in viewport pixels. */
   onSelect: (box: Box) => void;
   onCancel: () => void;
+  /** What Escape does, for screen readers (default: back to Mouse). */
+  cancelLabel?: string;
 }
 
 /**
  * The Screenshot tool: a clear layer over the page. Drag a box to capture it;
  * Enter (or Space) captures the whole screen; Escape goes back to Mouse.
  */
-export function SelectLayer({ busy, onSelect, onCancel }: SelectLayerProps) {
+export function SelectLayer({
+  busy,
+  onSelect,
+  onCancel,
+  cancelLabel = "goes back to Mouse",
+}: SelectLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -58,7 +65,7 @@ export function SelectLayer({ busy, onSelect, onCancel }: SelectLayerProps) {
       ref={layerRef}
       className="fb-select"
       role="application"
-      aria-label="Screenshot: drag a box over the page. Enter captures the whole screen, Escape goes back to Mouse."
+      aria-label={`Screenshot: drag a box over the page. Enter captures the whole screen, Escape ${cancelLabel}.`}
       aria-busy={busy}
       tabIndex={0}
       onPointerDown={down}

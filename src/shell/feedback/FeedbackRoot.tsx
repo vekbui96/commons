@@ -3,6 +3,7 @@ import type * as api from "./api";
 import { areaFromRoute, routeOf } from "./areas";
 import { captureBox, intersect, type Box } from "./capture";
 import { MobileFrame, type MobileFrameHandle } from "./MobileFrame";
+import { ProposalRoot } from "./proposal/ProposalRoot";
 import { ReviewDialog } from "./ReviewDialog";
 import { SelectLayer } from "./SelectLayer";
 import { setFeedbackActive, useFeedbackActive } from "./store";
@@ -19,10 +20,15 @@ export interface FeedbackRootProps {
   host: HTMLElement;
 }
 
-/** Renders feedback mode while it is on (src/shell/feedback/store.ts). */
+/** Renders feedback mode while it is on (src/shell/feedback/store.ts), and an open app proposal. */
 export function FeedbackRoot({ host }: FeedbackRootProps) {
   const active = useFeedbackActive();
-  return active ? <FeedbackMode host={host} /> : null;
+  return (
+    <>
+      {active && <FeedbackMode host={host} />}
+      <ProposalRoot host={host} />
+    </>
+  );
 }
 
 type Status = { text: string; tone: "neutral" | "ok" | "warn" };

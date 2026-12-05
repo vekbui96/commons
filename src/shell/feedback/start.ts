@@ -1,8 +1,9 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { setHeaderAction } from "@/ui";
+import { setHeaderAction, setListEnd } from "@/ui";
 import { FeedbackButton } from "./FeedbackButton";
 import { FeedbackRoot } from "./FeedbackRoot";
+import { ProposeRow } from "./proposal/ProposeRow";
 
 /** True inside a frame (the Mobile tool's phone frame shows this same site). */
 function inFrame(): boolean {
@@ -28,4 +29,6 @@ export function startFeedback(): void {
   document.body.append(host);
   createRoot(host).render(createElement(FeedbackRoot, { host }));
   setHeaderAction(FeedbackButton);
+  // "Propose an app": the dashed last row of the Private and Public tabs.
+  setListEnd(ProposeRow);
 }

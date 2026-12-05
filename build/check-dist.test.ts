@@ -58,6 +58,10 @@ describe("check-dist: live feedback", () => {
     "shell/feedback/capture",
     "Live feedback",
     "modern-screenshot",
+    "shell/feedback/proposal",
+    "Propose a private app",
+    "Propose a public app",
+    "Claude will write a plan for you to approve",
   ]) {
     it(`fails a public build that contains ${needle}`, () => {
       const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(needle)};` });
@@ -92,11 +96,14 @@ describe("check-dist: live feedback", () => {
     for (const file of [
       "ui/HeaderAction.tsx",
       "ui/headerActionStore.ts",
+      "ui/ListEnd.tsx",
+      "ui/listEndStore.ts",
+      "shell/Home.tsx",
       "ui/AppShell.tsx",
       "api/client.ts",
     ]) {
       const text = readFileSync(join(ROOT, "src", file), "utf8");
-      expect(text, file).not.toMatch(/feedback|modern-screenshot/i);
+      expect(text, file).not.toMatch(/feedback|modern-screenshot|propos/i);
     }
   });
 });

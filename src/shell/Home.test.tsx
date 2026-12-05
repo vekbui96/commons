@@ -10,6 +10,7 @@ import { availableTabs, tabRegistry } from "@/tabs/registry";
 import { defineTab, type PanelViewProps, type TabDefinition } from "@/tabs/types";
 import { ProfileProvider } from "@/profiles/useProfile";
 import { PROFILE_STORAGE_KEY } from "@/profiles/storage";
+import { setListEnd } from "@/ui";
 
 const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
@@ -204,6 +205,33 @@ describe("homepage", () => {
     renderAt("/apps/units?profile=Tammy");
     expect(await screen.findByRole("heading", { level: 1, name: "Units" })).toBeInTheDocument();
     expect(localStorage.getItem(PROFILE_STORAGE_KEY)).toBe("tammy");
+  });
+});
+
+describe("homepage list end (a build module's last row)", () => {
+  afterEach(() => setListEnd(null));
+
+  it("adds no extra row unless a build module sets one (the public build never does)", () => {
+    renderSite("/tab/private", privateTabs, [...listedApps(), secret]);
+    const list = within(screen.getByRole("tabpanel")).getByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText(/Propose/)).not.toBeInTheDocument();
+  });
+
+  it("puts the row last in each apps tab, with that tab's visibility, even in an empty tab", async () => {
+    setListEnd(({ visibility }) => <li>Extra row for {visibility}</li>);
+    renderSite("/tab/private", privateTabs, [...listedApps(), secret]);
+    const items = within(within(screen.getByRole("tabpanel")).getByRole("list")).getAllByRole("listitem");
+    expect(items.at(-1)).toHaveTextContent("Extra row for private");
+    await userEvent.click(screen.getByRole("tab", { name: "Public" }));
+    const publicItems = within(within(screen.getByRole("tabpanel")).getByRole("list")).getAllByRole(
+      "listitem",
+    );
+    expect(publicItems.at(-1)).toHaveTextContent("Extra row for public");
+    cleanup();
+    renderSite("/tab/private", privateTabs, listedApps());
+    expect(screen.queryByText("Nothing here yet.")).not.toBeInTheDocument();
+    expect(screen.getByText("Extra row for private")).toBeInTheDocument();
   });
 });
 

@@ -39,7 +39,8 @@ export function useDraft() {
   const load = useCallback(async () => {
     setState({ status: "loading" });
     try {
-      const drafts = await api.listDrafts();
+      // Proposal drafts belong to the proposal form, never to the toolbar.
+      const drafts = (await api.listDrafts()).filter((d) => api.kindOf(d) === "feedback");
       const remembered = rememberedDraft();
       const pick =
         drafts.find((d) => d.id === remembered) ??

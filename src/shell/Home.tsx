@@ -12,7 +12,7 @@ import {
 } from "@/tabs/registry";
 import type { AppsTab, PageTab, PanelTab, PanelViewProps, TabDefinition } from "@/tabs/types";
 import { useProfile } from "@/profiles/useProfile";
-import { HeaderAction, ListRow, SiteHeader, ThemeToggle } from "@/ui";
+import { HeaderAction, ListEnd, ListRow, SiteHeader, ThemeToggle, useHasListEnd } from "@/ui";
 import { forgetPanel, lazyFor, lazyPanel } from "./lazyApp";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { useTabBadges } from "./tabBadges";
@@ -156,12 +156,13 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
 
 function AppsPanel({ tab, apps, from }: { tab: AppsTab; apps: RegisteredApp[]; from: string }) {
   const headingId = `${PANEL_ID}-heading`;
+  const hasEnd = useHasListEnd();
   return (
     <>
       <h2 className="home__label" id={headingId}>
         {tab.label} <span className="num">{apps.length}</span>
       </h2>
-      {apps.length === 0 ? (
+      {apps.length === 0 && !hasEnd ? (
         <p className="home__empty">Nothing here yet.</p>
       ) : (
         <ul className="ui-list" aria-labelledby={headingId}>
@@ -187,6 +188,8 @@ function AppsPanel({ tab, apps, from }: { tab: AppsTab; apps: RegisteredApp[]; f
               />
             ),
           )}
+          {/* A build module's last row (private build: nothing in the public one). */}
+          <ListEnd visibility={tab.filter.appVisibility} />
         </ul>
       )}
     </>

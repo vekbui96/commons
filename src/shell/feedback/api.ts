@@ -6,6 +6,18 @@ import { ApiError, appApiUrl, getBlob, getJson, sendBinary, sendJson } from "@/a
  */
 
 export type Viewport = "desktop" | "mobile";
+/** A batch of feedback items, or an app proposal (its items are optional sketches). */
+export type BatchKind = "feedback" | "app-proposal";
+export type ProposalVisibility = "private" | "public";
+export type Audience = "me" | "recruiters" | "anyone";
+
+export interface Proposal {
+  visibility: ProposalVisibility;
+  name: string;
+  summary: string;
+  audience: Audience;
+  mustHaves: string[];
+}
 export type InboxState = "submitted" | "picked-up" | "planned" | "done" | "rejected";
 
 export interface Area {
@@ -25,7 +37,8 @@ export interface Item {
   batchId: string;
   position: number;
   note: string;
-  area: Area;
+  /** Always set on feedback items; a proposal's sketch may have none. */
+  area: Area | null;
   route: string;
   viewport: Viewport;
   screenshot: Screenshot | null;
@@ -43,6 +56,9 @@ export interface InboxStatus {
 export interface Batch {
   id: string;
   status: "draft" | "submitted";
+  /** Missing on batches saved before proposals existed: those are feedback. */
+  kind?: BatchKind;
+  proposal?: Proposal | null;
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
@@ -60,7 +76,8 @@ export interface Inbox {
 
 export interface ItemInput {
   note: string;
-  area: Area;
+  /** null for a proposal's sketch. */
+  area: Area | null;
   route: string;
   viewport: Viewport;
 }
@@ -74,6 +91,11 @@ export const LIMITS = {
   route: 500,
   screenshotBytes: 4 * 1024 * 1024,
 };
+
+/** The contract's caps on a proposal. */
+export const PROPOSAL_LIMITS = { name: 60, summary: 1000, mustHaves: 10, mustHave: 200 };
+
+export const kindOf = (batch: { kind?: BatchKind }): BatchKind => batch.kind ?? "feedback";
 
 const url = (path: string) => appApiUrl("feedback", path);
 const enc = encodeURIComponent;
@@ -89,6 +111,15 @@ export async function getBatch(id: string): Promise<Batch> {
 
 export async function createBatch(): Promise<Batch> {
   return (await sendJson<{ batch: Batch }>(url("batches"), "POST", {})).batch;
+}
+
+export async function createProposal(proposal: Proposal): Promise<Batch> {
+  return (await sendJson<{ batch: Batch }>(url("batches"), "POST", { kind: "app-proposal", proposal })).batch;
+}
+
+/** Saves the whole proposal of a draft (name, summary, audience, must-haves, visibility). */
+export async function updateProposal(id: string, proposal: Proposal): Promise<Batch> {
+  return (await sendJson<{ batch: Batch }>(url(`batches/${enc(id)}`), "PATCH", { proposal })).batch;
 }
 
 export async function addItem(batchId: string, input: ItemInput): Promise<Item> {
@@ -134,6 +165,10 @@ export function describeError(err: unknown): string {
         return "That draft was already sent.";
       case "batch_empty":
         return "Add at least one item first.";
+      case "proposal_incomplete":
+        return "The proposal needs a name and what it does before it can be sent.";
+      case "not_a_proposal":
+        return "That draft is feedback, not a proposal. Reload to see the latest.";
       case "spool_not_ready":
         return "The feedback inbox isn't set up on the server yet. Your draft is safe; try again later.";
       case "not_png":

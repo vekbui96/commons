@@ -4,6 +4,7 @@ import * as api from "./api";
 import { areaGroups, type AreaGroup } from "./areas";
 import { changesOf, editOf, type Edit } from "./edits";
 import { closeIcon } from "./tools";
+import { useScreenshotUrl } from "./useScreenshotUrl";
 import type { useDraft } from "./useDraft";
 
 type Draft = ReturnType<typeof useDraft>;
@@ -303,35 +304,6 @@ function ItemCard({ item, edit, groups, invalid, onChange, onSave, onRemove }: I
       </div>
     </li>
   );
-}
-
-/** A blob URL for an item's screenshot, fetched through the API (it needs the owner's identity). */
-function useScreenshotUrl(item: api.Item): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  const key = item.screenshot?.sha256 ?? null;
-  useEffect(() => {
-    if (!key) {
-      setUrl(null);
-      return;
-    }
-    let made: string | null = null;
-    let cancelled = false;
-    api.getScreenshot(item.batchId, item.id).then(
-      (blob) => {
-        if (cancelled) return;
-        made = URL.createObjectURL(blob);
-        setUrl(made);
-      },
-      () => {
-        if (!cancelled) setUrl(null);
-      },
-    );
-    return () => {
-      cancelled = true;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [item.batchId, item.id, key]);
-  return url;
 }
 
 const STATE_TEXT: Record<api.InboxState, string> = {

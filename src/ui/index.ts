@@ -13,6 +13,8 @@ export { HeaderAction } from "./HeaderAction";
 export { setHeaderAction } from "./headerActionStore";
 export { Input, Select } from "./Input";
 export { ListRow, type ListRowProps } from "./ListRow";
+export { ListEnd } from "./ListEnd";
+export { setListEnd, useHasListEnd, type ListEndProps, type ListEndVisibility } from "./listEndStore";
 export { NeedsApi, type NeedsApiProps } from "./NeedsApi";
 export { SiteHeader, type SiteHeaderProps } from "./SiteHeader";
 export { SiteMark } from "./SiteMark";
