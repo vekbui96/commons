@@ -38,18 +38,48 @@ const HOME = norm(
     path.join(process.env.USERPROFILE || "c:\\users\\unknown", ".innovation-loop-" + PROJECT),
 ).replace(/\\$/, "");
 const SCRIPTS = norm(process.env[PREFIX + "_SCRIPTS"] || HERE).replace(/\\$/, "");
-const REPOS = (CFG.repos || []).map((r) => ({ name: r.name, slug: String(r.slug).toLowerCase() }));
+// PROJECT (commons): a repo may narrow what the loop changes in it. allowPaths: the only repo-relative paths it may
+// stage (git add/rm/mv/restore) and merge; writePaths: the only paths it may write in that clone (file tools and
+// shell file commands; build output the gate rewrites, such as dashboard/dist, may be here without being in
+// allowPaths). The ops-hub clone is the Ops dashboard UI only: everything else in it (scripts, action server,
+// registry, state, AUTONOMY.json, tests) is out of reach. A repo without them keeps the global rules only.
+const reList = (a, what) => {
+  try {
+    return Array.isArray(a) && a.length ? a.map((p) => new RegExp(p, "i")) : null;
+  } catch {
+    block(`loop.config.json ${what} has an invalid pattern (failing closed)`);
+  }
+  return null;
+};
+const REPOS = (CFG.repos || []).map((r) => ({
+  name: r.name,
+  slug: String(r.slug).toLowerCase(),
+  allow: reList(r.allowPaths, `repos[${r.name}].allowPaths`),
+  write: reList(r.writePaths || r.allowPaths, `repos[${r.name}].writePaths`),
+}));
 if (REPOS.length === 0) block("loop.config.json has no repos (failing closed)");
 const OWNER = String(CFG.owner || "").toLowerCase();
 const CLONES = REPOS.map((r) => HOME + "\\clones\\" + r.name.toLowerCase());
 const inClone = (n) => CLONES.find((c) => n === c || n.startsWith(c + "\\"));
+const repoOfClone = (c) => REPOS[CLONES.indexOf(c)];
+// null = allowed; else the reason. kind: "write" (file tools, shell writes) or "stage" (git paths, merge)
+function scopeOf(clone, rel, kind) {
+  const r = repoOfClone(clone);
+  const list = r && (kind === "write" ? r.write : r.allow);
+  if (!list) return null;
+  if (list.some((re) => re.test(rel))) return null;
+  return `${rel} is outside what the loop may ${kind === "write" ? "change" : "commit"} in ${r.name} (${list.map((x) => x.source).join(", ")}): manual / needs the owner`;
+}
 const SLUG_RE = REPOS.map((r) => esc(r.slug)).join("|");
 // PROJECT (commons): the issues live in a hub repo that is not one of the code repos (vekbui96/ops-hub). The session
 // may run gh issue / read-only gh api against it, never git or gh pr. Plans are published by the RUNNER
 // (feedback.ps1, after its privacy check), so no session opens issues when loop.config.json has a feedback block.
+// Since 2026-12-04 the hub is ALSO a code repo of this loop (its dashboard/ only, area hub-ui): then gh pr on it is
+// allowed (the build PR), and gh api reads stay limited to its issues and pulls.
 const HUB = String(CFG.hubRepo || "").toLowerCase();
-const HUB_SEPARATE = !!HUB && !REPOS.some((r) => r.slug === HUB);
-const GH_SLUG_RE = HUB_SEPARATE ? SLUG_RE + "|" + esc(HUB) : SLUG_RE;
+const HUB_IS_CODE = !!HUB && REPOS.some((r) => r.slug === HUB);
+const HUB_SEPARATE = !!HUB && (!HUB_IS_CODE || REPOS.length > 1);
+const GH_SLUG_RE = HUB_IS_CODE ? SLUG_RE : HUB ? SLUG_RE + "|" + esc(HUB) : SLUG_RE;
 const RUNNER_PUBLISHES = !!CFG.feedback;
 const LIVE_ROOTS = (CFG.liveRoots || ["D:\\services"]).map(norm);
 const READABLE = (CFG.readableLogs || []).map(norm); // prefixes the session may READ under a live root
@@ -154,14 +184,20 @@ function checkGitPaths(c) {
     if (/[*?[\]]/.test(p) || p.startsWith(":")) block(`git ${sub}: name each file explicitly (no globs or pathspec magic: ${p})`);
     if (/[\\/]$/.test(p) || p === "." || p === "..") block(`git ${sub}: name files, not directories (${p})`);
     let rel = norm(p);
+    let own = cloneDir;
     if (/^[a-z]:\\/.test(rel)) {
       const cl = inClone(rel);
       if (!cl || rel === cl) block(`git ${sub}: ${p} is not a file in a loop clone`);
       rel = rel.slice(cl.length + 1);
+      own = cl;
     }
     rel = rel.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
     if (rel === ".." || rel.startsWith("../") || rel === ".git" || rel.startsWith(".git/")) block(`git ${sub}: ${p} is outside the clone's tracked files`);
     if (isProtected(rel)) block(`git ${sub}: ${rel} is a protected path (out of scope for the loop: manual / needs the owner)`);
+    if (own) {
+      const sc = scopeOf(own, rel, "stage");
+      if (sc) block(`git ${sub}: ${sc}`);
+    }
     // a directory stages everything under it (#40 got past the old .ps1 rule with `git add scripts tests`): refuse
     // one that exists in the clone, and an extensionless name that does not exist (it can only be a pattern)
     let isDir = false;
@@ -195,6 +231,8 @@ if (["Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "Glob", "Grep"].inclu
       const rel = n.slice(clone.length + 1).replace(/\\/g, "/");
       if (rel === ".git" || rel.startsWith(".git/")) block("do not edit .git directly");
       if (isProtected(rel)) block(`${rel} is a protected path (out of scope for the loop: manual / needs the owner)`);
+      const sc = scopeOf(clone, rel, "write");
+      if (sc) block(sc);
     }
     const content = [ti.content, ti.new_string, ...(Array.isArray(ti.edits) ? ti.edits.map((e) => e && e.new_string) : [])]
       .filter(Boolean)
@@ -243,7 +281,7 @@ if (toolName === "Bash" || toolName === "PowerShell") {
   // only this loop's repos
   const ownerRe = new RegExp(`\\b${esc(OWNER)}\\/[A-Za-z0-9_.-]+`, "gi");
   for (const r of c.match(ownerRe) || [])
-    if (!new RegExp(`^(${GH_SLUG_RE})(\\.git)?$`, "i").test(r)) block(`only ${REPOS.map((x) => x.slug).concat(HUB_SEPARATE ? [HUB] : []).join(", ")} may be touched (saw ${r})`);
+    if (!new RegExp(`^(${GH_SLUG_RE})(\\.git)?$`, "i").test(r)) block(`only ${REPOS.map((x) => x.slug).concat(HUB && !HUB_IS_CODE ? [HUB] : []).join(", ")} may be touched (saw ${r})`);
   if (new RegExp(`github\\.com[:/](?!(${SLUG_RE})(\\.git)?\\b)`, "i").test(c)) block("git/gh against a repo outside this loop");
 
   // gh
@@ -254,9 +292,11 @@ if (toolName === "Bash" || toolName === "PowerShell") {
     if (HUB_SEPARATE) {
       // PROJECT (commons): the hub (ops-hub) is for issues only; the code repos never carry this loop's issues
       const onHub = new RegExp(`(-R|--repo)\\s+["']?${esc(HUB)}\\b`, "i").test(c) || new RegExp(`repos/${esc(HUB)}\\b`, "i").test(c);
-      if (onHub && !(g1 === "issue" || g1 === "api" || (g1 === "label" && g2 === "list")))
-        block(`${HUB} is the issue hub only: gh issue / read-only gh api there, never gh ${g1}`);
-      if (onHub && g1 === "api" && !new RegExp(`repos/${esc(HUB)}/issues\\b`, "i").test(c)) block(`gh api on ${HUB} may only read its issues`);
+      const hubOk = g1 === "issue" || g1 === "api" || (g1 === "label" && g2 === "list") || (HUB_IS_CODE && g1 === "pr");
+      if (onHub && !hubOk)
+        block(`${HUB} is the issue hub${HUB_IS_CODE ? " (plus its dashboard PRs)" : " only"}: gh issue${HUB_IS_CODE ? " / gh pr" : ""} / read-only gh api there, never gh ${g1}`);
+      const hubApi = HUB_IS_CODE ? `repos/${esc(HUB)}/(issues|pulls)\\b` : `repos/${esc(HUB)}/issues\\b`;
+      if (onHub && g1 === "api" && !new RegExp(hubApi, "i").test(c)) block(`gh api on ${HUB} may only read its issues${HUB_IS_CODE ? " and pull requests" : ""}`);
       if (!onHub && g1 === "issue") block(`this loop's issues live in ${HUB} (gh issue ... -R ${HUB})`);
     }
     const restricted = ["repo", "secret", "variable", "ssh-key", "gpg-key", "auth", "extension", "codespace", "gist", "org", "ruleset", "cache", "alias", "config", "release", "label", "workflow", "attestation", "project"];
@@ -408,7 +448,9 @@ if (toolName === "Bash" || toolName === "PowerShell") {
       if (clone && p !== clone) {
         const rel = p.slice(clone.length + 1).replace(/\\/g, "/");
         if (isProtected(rel)) block(`${rel} is a protected path`);
-      }
+        const sc = scopeOf(clone, rel, "write");
+        if (sc) block(sc);
+      } else if (clone && repoOfClone(clone).write) block(`file commands on the whole ${repoOfClone(clone).name} clone are not allowed (name files under ${repoOfClone(clone).write.map((x) => x.source).join(", ")})`);
     }
   }
   process.exit(0);

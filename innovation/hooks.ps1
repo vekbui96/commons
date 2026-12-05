@@ -3,6 +3,7 @@
 # Every function below is called by the generic scripts; keep the names and return shapes.
 #
 . "$PSScriptRoot\feedback.ps1"   # PROJECT (commons): Test-NoteLeak for Test-MergeLine
+. "$PSScriptRoot\hooks-hubui.ps1"   # PROJECT (commons): the hub-ui target (ops-hub dashboard/), its gate, deploy and rollback
 $script:FbShinglesCache = $null
 #
 # Search for "HOOK:" to find each decision. The defaults implement a Node/Vite front end deployed by a
@@ -20,6 +21,8 @@ $script:TestStepsValid = @('install', 'format', 'verify', 'unit', 'build', 'e2e'
 
 function Invoke-TestStep {
     param([string]$Step, [string]$RepoName, [string]$RepoPath, [string]$Issue, [string]$ExpectString, [string]$UnitFilter)
+    # PROJECT (commons): the ops hub dashboard has its own steps (hooks-hubui.ps1)
+    if (Test-IsHubUiRepo $RepoName) { return (Invoke-HubUiTestStep -Step $Step -RepoPath $RepoPath -ExpectString $ExpectString -UnitFilter $UnitFilter) }
     $npm = $script:NpmCmd
     switch ($Step) {
         'install' {
@@ -113,7 +116,9 @@ function Test-MergeLine {
     $leak = Test-NoteLeak -Text $Line -Shingles $script:FbShinglesCache
     if ($leak) { return "${File}: $leak (feedback stays on server-pc)" }
     if ($Line -match '\bfb[bi]_[0-9a-f]{16}\b') { return "${File}: names a feedback batch/item id (ids belong in the private plan issue, not the public repo)" }
+    # a rule with "files" applies only to those repo-relative paths (e.g. ^dashboard/ = the ops hub dashboard)
     foreach ($rule in @(Get-Cfg 'mergeLineDeny' @())) {
+        if ($rule.files -and ($File.Replace('\', '/') -notmatch $rule.files)) { continue }
         if ($Line -match $rule.pattern) { return "${File}: $($rule.why)" }
     }
     return $null

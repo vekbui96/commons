@@ -44,8 +44,42 @@
       "requiredChecks": [
         "^Format .*Test$"
       ]
+    },
+    {
+      "name": "ops-hub",
+      "slug": "vekbui96/ops-hub",
+      "cloneUrl": "git@github-ops-hub:vekbui96/ops-hub.git",
+      "area": "hub-ui",
+      "requiredChecks": [],
+      "localGate": [
+        "install",
+        "verify",
+        "build"
+      ],
+      "allowPaths": [
+        "^dashboard/src/",
+        "^dashboard/test/"
+      ],
+      "writePaths": [
+        "^dashboard/src/",
+        "^dashboard/test/",
+        "^dashboard/dist/"
+      ]
     }
   ],
+  "hubUi": {
+    "repo": "ops-hub",
+    "apps": [
+      "ops"
+    ],
+    "liveCheckout": "D:\\hub",
+    "dashboardDir": "dashboard",
+    "buildOutputs": [
+      "dashboard/dist",
+      "dashboard/vendor/commons"
+    ],
+    "note": "The Ops dashboard UI only (the <ops-hub> element, D:\\hub\\dashboard). Built in the loop's clone, dist committed to main by deploy.ps1, D:\\hub fast-forwarded from the loop clone. hooks-hubui.ps1."
+  },
   "frontend": {
     "mode": "manual",
     "repo": "commons",
@@ -134,7 +168,18 @@
     "^src/apps/(loops|feedback|nfc-controls|profiles)/",
     "^vendor/",
     "^runner/",
-    "^test/(security|app-boundaries)[^/]*$"
+    "^test/(security|app-boundaries)[^/]*$",
+    "^action-server/",
+    "^registry/",
+    "^state/",
+    "^memory/",
+    "^tests/",
+    "^ai-types/",
+    "(^|/)AUTONOMY\\.json$",
+    "^dashboard/src/(api|batch|element|state)\\.ts$",
+    "^dashboard/test/safety\\.test\\.ts$",
+    "^dashboard/(package\\.json|package-lock\\.json|vite\\.config\\.ts|tsconfig\\.json|index\\.html)$",
+    "^dashboard/(scripts|vendor|static|public)/"
   ],
   "protectedSamples": [
     "build\\target.ts",
@@ -142,7 +187,10 @@
     "src\\core\\security.ts",
     "src\\apps\\feedback\\routes.ts",
     "src\\apps\\loops-queue\\App.tsx",
-    "runner\\run-job.ps1"
+    "runner\\run-job.ps1",
+    "action-server\\server.mjs",
+    "dashboard\\src\\api.ts",
+    "dashboard\\test\\safety.test.ts"
   ],
   "mergeLineDeny": [
     {
@@ -164,6 +212,31 @@
     {
       "pattern": "(?i)commons-feedback|COMMONS_FEEDBACK_SPOOL",
       "why": "points code at the feedback spool (private notes): Manual / needs Ve"
+    },
+    {
+      "files": "^dashboard/",
+      "pattern": "(?i)/api/|X-Hub-Token|setRequestHeader|XMLHttpRequest|\\bfetch\\s*\\(|sendBeacon|EventSource|WebSocket|method\\s*:\\s*['\"](POST|PUT|PATCH|DELETE)",
+      "why": "changes the ops dashboard's network or action calls: Manual / needs Ve"
+    },
+    {
+      "files": "^dashboard/",
+      "pattern": "(?i)\\.post\\s*\\(|\\b(h|handlers|props\\.h|props)\\.(act|rate|suggestion|resolve|batchAsk|batchGo|batchUndo|runToastUndo)\\s*\\(|\\bon(Act|Rate|Suggestion|Resolve|Approve|Hold|Reject|Undo)\\b",
+      "why": "adds or rewires a dashboard control that can POST (approve, hold, reject, undo, rate, resolve): Manual / needs Ve"
+    },
+    {
+      "files": "^dashboard/",
+      "pattern": "data-(approve-now|reason|value|confirm|suggestion|batch|resolve)\\b|aria-label=\\{?[`'\"](Approve|Hold|Undo approve) ",
+      "why": "adds a button that matches the dashboard's POST allowlist (safety.test.ts rule 9): Manual / needs Ve"
+    },
+    {
+      "files": "^dashboard/",
+      "pattern": "(?i)add-label|remove-label|/labels\\b|\\bapproved\\b.*\\b(add|set|label)",
+      "why": "touches GitHub labels or approval from the dashboard: Manual / needs Ve"
+    },
+    {
+      "files": "^dashboard/",
+      "pattern": "(?i)plan-budget|budget-override|runs\\.jsonl|actions\\.jsonl|feedback\\.jsonl|AUTONOMY|queue\\.db|live\\.json",
+      "why": "touches oversight state (budget, audit, queue, autonomy, auto-approve): Manual / needs Ve"
     }
   ],
   "neverTouch": [
@@ -213,7 +286,7 @@
   ],
   "liveRoots": [
     "D:\\services",
-    "D:\\hub\\state"
+    "D:\\hub"
   ],
   "readableLogs": [
     "D:\\services\\logs\\commons-api"
