@@ -273,14 +273,8 @@ button.site-avatar {
 }
 
 @media (min-width: 48rem) {
-  /* The homepage header lines up with the content column on every tab (app
-     page headers keep the shared full width, ui.css), so its controls stay put
-     when the tab changes. */
-  .ui-header.home-header .ui-header__inner {
-    max-width: calc(var(--column) + 2 * var(--gutter));
-  }
-
-  /* A full-width panel tab (Ops): content and footer widen to the full-width
+  /* The header (.ui-header__inner) is on the full-width column on every tab.
+     A full-width panel tab (Ops): content and footer widen to the header's
      column. The view inside is fluid; nothing here caps it further. */
   .home[data-width="full"] :is(.home__main, .home__footer) {
     max-width: calc(var(--column-full) + 2 * var(--gutter));
