@@ -128,6 +128,15 @@ afterEach(() => {
 });
 
 describe("Propose an app", () => {
+  it("says so when the drafts can't be loaded (the form still opens)", async () => {
+    const api = await import("../api");
+    vi.mocked(api.listDrafts).mockRejectedValueOnce(new TypeError("offline"));
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: /Propose a private app/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Can't reach the Commons API/);
+  });
+
   it("the dashed row opens the form for its tab's visibility, with focus on Name; Close puts focus back", async () => {
     const { user } = setup("public");
     const row = screen.getByRole("button", { name: /Propose a public app/ });

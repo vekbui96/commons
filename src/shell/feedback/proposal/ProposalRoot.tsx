@@ -234,7 +234,7 @@ function ProposalMode({ open, host }: { open: OpenProposal; host: HTMLElement })
       loading={draft.state.status === "loading"}
       sketches={draft.batch?.items ?? []}
       noteFor={noteFor}
-      problem={problem}
+      problem={problem ?? (draft.state.status === "error" ? draft.state.message : null)}
       busy={busy}
       sent={sent}
       focus={focus}
