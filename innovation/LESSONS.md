@@ -19,6 +19,7 @@ protected, so the owner merges it.
 
 ## Lessons
 
+- 2026-12-04 [dashboard] merge-pr treats an edited line holding an existing data-batch attribute as a new POST control and refuses; flag this in the plan up front.
 - 2026-12-03 [pages] A static-only Pages change (no JS or CSS string) is verified by comparing the served bytes of the changed file, not by a string in the bundle.
 - 2026-12-03 [guard] The guard once refused git commands because a rule meant for "set" commands matched a branch name ending in "set": when an ordinary git command is blocked, check the branch name first.
 - 2026-12-03 [windows] icacls deny entries add SYNCHRONIZE, which blocks reading a file too: deny only the specific rights a rule needs.
