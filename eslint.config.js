@@ -8,7 +8,7 @@ import commons from "./eslint/app-boundaries.js";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "node_modules", ".claude/worktrees", "innovation"],
+    ignores: ["dist", "coverage", "node_modules", ".claude/worktrees", "innovation", "storybook-static"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -28,6 +28,22 @@ export default tseslint.config(
       "commons/app-boundaries": "error",
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
+    },
+  },
+  {
+    // Story files: the default export is the story's meta, not a component.
+    files: ["src/**/*.stories.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
+    // The Storybook configs, the Components host and its feedback addon (private, never in Pages).
+    files: [".storybook/**/*.{ts,tsx}", "storybook/**/*.{ts,tsx}"],
+    languageOptions: { ecmaVersion: 2022, globals: { ...globals.browser, ...globals.node } },
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
     },

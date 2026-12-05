@@ -75,6 +75,6 @@ export default defineConfig(({ command, isPreview }) => ({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: true,
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "build/**/*.test.ts"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "build/**/*.test.ts", "storybook/**/*.test.ts"],
   },
 }));

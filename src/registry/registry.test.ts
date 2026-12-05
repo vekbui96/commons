@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findInternalApp, listedApps, registry, type RegisteredApp } from "./registry";
-import { duplicateIds, validateManifest } from "./validate";
+import { duplicateIds, isSameOriginPath, validateManifest } from "./validate";
 
 describe("app registry", () => {
   it("discovers the seeded apps", () => {
@@ -29,15 +29,17 @@ describe("app registry", () => {
     expect(duplicateIds(registry.map((app) => app.manifest))).toEqual([]);
   });
 
-  it("uses https for every external url", () => {
+  it("uses https for every external url (a private app may use a same-origin path)", () => {
     for (const { manifest } of registry) {
-      if (manifest.kind === "external") expect(new URL(manifest.url).protocol).toBe("https:");
+      if (manifest.kind !== "external") continue;
+      if (manifest.visibility === "private" && isSameOriginPath(manifest.url)) continue;
+      expect(new URL(manifest.url).protocol).toBe("https:");
     }
   });
 
   it("never links to tailnet or private hosts (this page is public)", () => {
     for (const { manifest } of registry) {
-      if (manifest.kind !== "external") continue;
+      if (manifest.kind !== "external" || isSameOriginPath(manifest.url)) continue;
       const host = new URL(manifest.url).hostname;
       expect(host).not.toMatch(/\.ts\.net$|^localhost$|^127\.|^10\.|^192\.168\./);
     }
@@ -98,6 +100,18 @@ describe("validateManifest", () => {
 
   it("accepts a good manifest", () => {
     expect(validateManifest(good, "demo", false)).toEqual([]);
+  });
+
+  it("allows a same-origin path only on a private external app", () => {
+    expect(validateManifest({ ...good, url: "/components/", visibility: "private" }, "demo", false)).toEqual(
+      [],
+    );
+    expect(
+      validateManifest({ ...good, url: "/components/", visibility: "public" }, "demo", false),
+    ).toHaveLength(1);
+    expect(
+      validateManifest({ ...good, url: "//evil.example/", visibility: "private" }, "demo", false),
+    ).toHaveLength(1);
   });
 
   it("rejects http urls, id/folder mismatch and bad fields", () => {

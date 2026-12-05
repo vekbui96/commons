@@ -27,6 +27,8 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - `docs/templates/app-CLAUDE.md`: the template for a new app's CLAUDE.md.
 - `src/tabs/CLAUDE.md`: the homepage tabs (the chips under the top bar).
 - `src/shell/feedback/CLAUDE.md`: Live feedback (private build only: header button, toolbar, screenshots, review form).
+- `storybook/CLAUDE.md`: the private component library ("Components" at `/components/`: Storybooks per app,
+  the composition host, the "Give feedback" addon). Every `src/ui` component needs a story (a test checks).
 - `src/profiles/CLAUDE.md`: visitor profiles (public build: which public apps a guest or a named visitor sees, from the published `commons-profiles` file; private build: the Profiles tab editor). Tailoring, never access control.
 
 ## Rules
@@ -140,7 +142,9 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   (`scripts/deploy-private.ps1`): builds with `COMMONS_TARGET=private`, checks
   dist, mirrors it into `D:\services\commons-web\` (that folder only). It never
   touches `tailscale serve`; commons-api owns the 8445 handlers (`/` static,
-  `/api` -> 127.0.0.1:8790). **Private = tailnet only, never Funnel.**
+  `/api` -> 127.0.0.1:8790). **Private = tailnet only, never Funnel.** It also
+  builds the component library into `dist/components/` (`storybook/CLAUDE.md`;
+  `-SkipComponents` keeps the published one).
 - **A blank SPA returns 200.** After a deploy, load the page in a browser at phone
   and desktop widths and look at it.
 - Every GitHub comment an agent posts as vekbui96 starts with `<!-- claude-agent -->`

@@ -1,0 +1,6 @@
+{
+  "//": "Only so the Storybook builders find the JSX runtime here; typechecked by storybook/tsconfig.json.",
+  "extends": "../storybook/tsconfig.json",
+  "compilerOptions": { "composite": false },
+  "include": ["./**/*"]
+}

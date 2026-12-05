@@ -4,6 +4,14 @@ import type { AppManifest } from "./types";
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
+ * A path on the site's own origin ("/components/"): allowed as a private app's
+ * url only, since only the private build is served next to such paths.
+ */
+export function isSameOriginPath(url: unknown): url is string {
+  return typeof url === "string" && /^\/(?!\/)[!-~]*$/.test(url);
+}
+
+/**
  * Checks one manifest against the registry rules. Returns a list of problems
  * (empty when valid). `folder` is the directory the manifest was found in.
  */
@@ -42,14 +50,18 @@ export function validateManifest(manifest: unknown, folder: string, hasComponent
   }
 
   if (m.kind === "external") {
-    let url: URL | null = null;
-    try {
-      url = typeof m.url === "string" ? new URL(m.url) : null;
-    } catch {
-      url = null;
-    }
-    if (!url || url.protocol !== "https:") {
-      errors.push(`${where}: external apps need an absolute https url`);
+    if (!isSameOriginPath(m.url) || m.visibility !== "private") {
+      let url: URL | null = null;
+      try {
+        url = typeof m.url === "string" ? new URL(m.url) : null;
+      } catch {
+        url = null;
+      }
+      if (!url || url.protocol !== "https:") {
+        errors.push(
+          `${where}: external apps need an absolute https url (private apps may use a same-origin path like "/components/")`,
+        );
+      }
     }
     if (hasComponent) {
       errors.push(`${where}: external apps must not have an App.tsx`);

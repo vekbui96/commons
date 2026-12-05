@@ -8,3 +8,4 @@ data
 docs/ops-hub-contract.md
 # The innovation loop (kit-owned files stay byte-identical to the kit; not app code)
 innovation
+storybook-static

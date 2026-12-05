@@ -36,7 +36,12 @@ const contents = distFiles.map((f) => ({ file: relative(ROOT, f), text: readFile
 const privateApps = privateAppFolders(APPS).map((folder) => {
   const source = readFileSync(join(APPS, folder, "manifest.ts"), "utf8");
   const name = /\bname\s*:\s*"([^"]+)"/.exec(source)?.[1];
-  return { what: `app "${folder}"`, needles: [`apps/${folder}/`, `"${folder}"`, ...(name ? [name] : [])] };
+  const description = /\bdescription\s*:\s*"([^"]+)"/.exec(source)?.[1];
+  // A one-word name ("Components") is an ordinary word in any bundle: search its description instead.
+  const plainWord = name !== undefined && /^[A-Z][a-z]+$/.test(name);
+  const needles = [`apps/${folder}/`, `"${folder}"`, ...(name && !plainWord ? [name] : [])];
+  if (plainWord && description) needles.push(description);
+  return { what: `app "${folder}"`, needles };
 });
 
 // A tab's id and label are ordinary words ("private", "Private") that appear in
@@ -159,6 +164,30 @@ if (target === "public" && gateway) {
   problems.push(
     `the public NFC runner is in a build without a gateway (or in the private build):\n  ${[...runnerHits, ...publicLoaderHits].join("\n  ")}`,
   );
+}
+
+// The component library (Storybook, scripts/build-components.mjs) is served only
+// next to the private build, at /components/. Public only: no trace of it in dist/.
+if (target === "public") {
+  const libraryFiles = files(DIST)
+    .map((f) => relative(DIST, f).split("\\").join("/"))
+    .filter((f) => /^components\//.test(f) || /(^|\/)(sb-manager|sb-addons|sb-preview)\//.test(f));
+  if (libraryFiles.length > 0)
+    problems.push(
+      `component library files in the public build:\n  ${libraryFiles.slice(0, 10).join("\n  ")}`,
+    );
+  for (const [label, needle] of [
+    ["feedback addon id (commons-feedback-addon)", "commons-feedback-addon"],
+    ["feedback addon module (storybook/feedback)", "storybook/feedback"],
+    [
+      "Components row text (Every reusable component across my sites)",
+      "Every reusable component across my sites",
+    ],
+  ]) {
+    const hits = contents.filter(({ text }) => text.includes(needle)).map(({ file }) => file);
+    if (hits.length > 0)
+      problems.push(`private component library ${label} in the public build:\n  ${hits.join("\n  ")}`);
+  }
 }
 
 // Public only: no tailnet host (except that exact gateway origin), no hub

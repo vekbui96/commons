@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - name: Verify (format, typecheck, lint, test)
         run: npm run verify
+      - name: Build the component library (Commons Storybook + the Components host; private, never deployed from CI)
+        run: node scripts/build-components.mjs --only commons
       - name: Build (private target) and check it has the private apps
         run: npm run build && node scripts/check-dist.mjs private
         env:

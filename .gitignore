@@ -35,3 +35,6 @@ npm-debug.log*
 
 # agent worktrees
 .claude/worktrees/
+
+# Storybook builds (the private component library)
+storybook-static

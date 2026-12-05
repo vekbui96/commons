@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -10,7 +10,10 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function checkDist(target: "public" | "private", files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "commons-dist-"));
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
   const res = spawnSync(process.execPath, [join(ROOT, "scripts", "check-dist.mjs"), target], {
     env: { ...process.env, COMMONS_DIST_DIR: dir, VITE_NFC_GATEWAY: "" },
     encoding: "utf8",
@@ -106,4 +109,26 @@ describe("check-dist: live feedback", () => {
       expect(text, file).not.toMatch(/feedback|modern-screenshot|propos/i);
     }
   });
+});
+
+describe("check-dist: component library (private, /components/)", () => {
+  for (const needle of [
+    "commons-feedback-addon",
+    "storybook/feedback",
+    "Every reusable component across my sites",
+  ]) {
+    it(`fails a public build that contains ${needle}`, () => {
+      const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(needle)};` });
+      expect(res.code).toBe(1);
+      expect(res.out).toContain(needle);
+    });
+  }
+
+  for (const file of ["components/index.html", "sb-manager/runtime.js", "assets/sb-addons/x.js"]) {
+    it(`fails a public build with ${file}`, () => {
+      const res = checkDist("public", { ...clean, [file]: "storybook" });
+      expect(res.code).toBe(1);
+      expect(res.out).toMatch(/component library files in the public build/);
+    });
+  }
 });

@@ -145,6 +145,15 @@ the "Private" mark), with `/api` proxied to a local Commons API on 8790.
 Use PowerShell, not Git Bash, for builds: MSYS rewrites path-like env values
 such as `VITE_BASE=/commons/` and breaks every asset.
 
+## Component library (private)
+
+`npm run storybook` runs the Commons Storybook (every `src/ui` component and the
+reusable shell parts, light/dark, 390/1440, a11y addon). `npm run build:components`
+(PowerShell) builds the "Components" library: this Storybook, each other app's
+Storybook (read-only), and one composition host with a "Give feedback" button on
+every story. `npm run deploy:private` publishes it at `/components/` on the private
+Commons only. Details: `storybook/CLAUDE.md`.
+
 ## Adding an app
 
 1. Create `src/apps/<id>/manifest.ts` with `export default defineApp({...})`.
