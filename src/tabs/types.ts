@@ -75,10 +75,10 @@ export interface PanelTab extends TabBase {
    */
   subroutes?: boolean;
   /**
-   * Give the tab's content and footer the full-width column the header always
-   * uses, `--column-full` (~1440px), from 48rem viewports, for a view that lays
-   * itself out on its own width (the Ops dashboard). Phones keep the normal
-   * column. Default: the normal ~680px column.
+   * Give the tab's content and footer the full-width column, `--column-full`
+   * (~1440px), from 48rem viewports, for a view that lays itself out on its own
+   * width (the Ops dashboard). The homepage header stays on the normal column.
+   * Phones keep the normal column. Default: the normal ~680px column.
    */
   fullWidth?: boolean;
   /**
