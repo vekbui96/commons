@@ -413,6 +413,9 @@ function Get-ViaSpecDecision {
     # 3. not manual, not failed
     if ($body -match $script:ManualRx) { [void]$r.Add('marked Manual / needs Ve') }
     if ($labels -contains 'loop:failed') { [void]$r.Add('has label loop:failed (an auto-approved slice gets no automatic retry)') }
+    # PROJECT (commons): the "Make public" step of a new-app plan (feedback.ps1, App proposals) is never approved
+    # through the plan: Ve adds `approved` to it himself, so nothing reaches the public site without that click
+    if ($labels -contains 'kind:make-public') { [void]$r.Add('a Make public step needs its own `approved` (approving the plan does not cover it)') }
     # 4. no veto
     if ("$($Slice.state)" -notmatch '^(?i)open$') { [void]$r.Add('slice is closed') }
     if ($SliceApprovalEvents -gt 0) { [void]$r.Add('`approved` was added to and removed from this slice by hand; that decision stands over the spec') }

@@ -119,9 +119,53 @@ function Test-MergeLine {
     # a rule with "files" applies only to those repo-relative paths (e.g. ^dashboard/ = the ops hub dashboard)
     foreach ($rule in @(Get-Cfg 'mergeLineDeny' @())) {
         if ($rule.files -and ($File.Replace('\', '/') -notmatch $rule.files)) { continue }
-        if ($Line -match $rule.pattern) { return "${File}: $($rule.why)" }
+        if ($Line -match $rule.pattern) {
+            if (Test-NewAppLineException -File $File -Line $Line -Rule $rule) { continue }
+            return "${File}: $($rule.why)"
+        }
     }
     return $null
+}
+
+# PROJECT (commons), app proposals (feedback.ps1 "App proposals"): the two narrow exceptions to the merge-line rules,
+# only for a step of a new-app plan. merge-pr.ps1 sets $script:MergeIssueLabels from check-approval.ps1 (the issue's
+# labels; only the runner sets kind:* labels, sessions may touch loop:* state labels only). Without them: no exception.
+#  - the schema rule: CREATE TABLE / CREATE INDEX of the NEW app's own tables (named <id>_..., or an index ON one), in
+#    a file under src/apps/<id>/ (its commons-api router and migrations). ALTER and DROP are never excepted.
+#  - the public-visibility rule: only the Make public step (kind:make-public), only in src/apps/<id>/manifest.ts.
+# The rules are told apart by their patterns so loop.config.json (copied to the elevated side) stays unchanged.
+$script:MergeIssueLabels = @()
+function Get-NewAppMergeContext {
+    $labels = @($script:MergeIssueLabels | Where-Object { $_ } | ForEach-Object { "$_" })
+    if ($labels -notcontains 'kind:new-app') { return $null }
+    $apps = @($labels | Where-Object { $_ -like 'app:*' } | ForEach-Object { $_.Substring(4) })
+    if ($apps.Count -ne 1 -or $apps[0] -notmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') { return $null }
+    return @{ App = $apps[0]; MakePublic = ($labels -contains 'kind:make-public') }
+}
+function Test-NewAppLineException {
+    param([string]$File, [string]$Line, $Rule)
+    $ctx = Get-NewAppMergeContext
+    if (-not $ctx) { return $false }
+    $f = $File.Replace('\', '/')
+    $pat = "$($Rule.pattern)"
+    if ($pat.Contains('(CREATE|ALTER|DROP)')) {
+        if ($f -notmatch ('^src/apps/' + [regex]::Escape($ctx.App) + '/')) { return $false }
+        if ($Line -match '(?i)\b(ALTER|DROP)\s+(TABLE|INDEX|COLUMN)\b') { return $false }
+        $prefix = ($ctx.App -replace '-', '_') + '_'
+        $all = [regex]::Matches($Line, '(?i)\bCREATE\s+(TABLE|INDEX|COLUMN)\b').Count
+        $ms = [regex]::Matches($Line, '(?i)\bCREATE\s+(TABLE|INDEX)\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?([A-Za-z0-9_]+)["`\]]?(?:\s+ON\s+["`\[]?([A-Za-z0-9_]+))?')
+        if ($ms.Count -eq 0 -or $ms.Count -ne $all) { return $false }
+        foreach ($m in $ms) {
+            $name = $m.Groups[2].Value.ToLowerInvariant(); $on = $m.Groups[3].Value.ToLowerInvariant()
+            $ok = $name.StartsWith($prefix) -or ($m.Groups[1].Value -match '(?i)^index$' -and $on.StartsWith($prefix))
+            if (-not $ok) { return $false }
+        }
+        return $true
+    }
+    if ($pat.Contains('visibility')) {
+        return ($ctx.MakePublic -and $f -eq "src/apps/$($ctx.App)/manifest.ts")
+    }
+    return $false
 }
 
 # ---- HOOK: front-end deploy -------------------------------------------------------------------------

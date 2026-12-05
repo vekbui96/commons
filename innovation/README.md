@@ -26,6 +26,24 @@ the batch/item ids only; the runner (not Claude) renders and publishes them afte
 plan quoting 6+ consecutive words of a note, or carrying a link, a path or an image. Merges into the public
 repos are refused when an added line quotes a note or names a feedback id. PRs carry no screenshots.
 
+**App proposals (2026-12-04).** A batch with `batchKind: "app-proposal"` ("Propose an app" in private Commons:
+name, summary, audience, must-haves, private or public, optional sketches) becomes ONE plan issue in ops-hub,
+labelled `loop:proposal`, `loop:spec`, `loop:commons`, `kind:new-app`, `app:<new id>`, `area:*`. It quotes
+your idea (ops-hub is private), lists ordered parts under `## Slices` (app shell and registry entry first,
+then a commons-api router only if the app stores data, then features; each Size S or M, at most 6), what is
+not planned, and a budget note (how many small and full build sessions, their caps, the plan-budget verdict).
+Nothing is built until you approve the plan; then the runner opens one issue per part, chained with
+`loop-deps`, and builds them in order through the plan's approval. Every part builds a **private** app. For a
+public proposal the last part, **Make public** (`kind:make-public`), applies the public-commons-page rules
+(leak-guard `parts.test.ts`, `check-dist public`) and flips the manifest to public: it needs its **own**
+`approved`, and nothing reaches Pages before it merges. The guard and `merge-pr.ps1` allow a new app's folder
+`src/apps/<id>/` in both repos and, for `kind:new-app` steps only, `CREATE TABLE`/`CREATE INDEX` of the app's own
+`<id_>` tables in commons-api `src/apps/<id>/` (never ALTER/DROP, never `src/core/`); the Make public step may
+change only the app's folder and must ship `parts.test.ts`. Code, PR text and commits are refused if they
+repeat 6+ words of your summary or must-haves. Not automated: the contract doc section for a new API
+(`docs/*contract*.md` stays protected), profiles, anything Ops / hub / NFC / auth. Code: `feedback.ps1`
+("App proposals"), tests `test-app-proposals.ps1`.
+
 ## How it works
 
 Design and decisions: `D:\projects\plans\2026-12-04-live-feedback\loop-design.md`. There is **no daily
@@ -116,6 +134,8 @@ first, and what to leave out), never what is built without your feedback.
 | `area:front` | which repo(s) it touches | the loop, when opening the issue |
 | `area:api` | which repo(s) it touches | the loop, when opening the issue |
 | `area:hub-ui` | the ops hub dashboard (ops-hub `dashboard/`) | the runner, when publishing a plan |
+| `kind:new-app` | a new-app plan and each of its parts | the runner |
+| `kind:make-public` | the Make public part: needs your own `approved` | the runner |
 
 ## Install, enable, run
 
