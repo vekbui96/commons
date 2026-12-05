@@ -97,6 +97,7 @@ param(
 # feedback block in loop.config.json there is no free brainstorming: no batch waiting = no Phase B session.
 . "$PSScriptRoot\feedback.ps1"
 $script:FeedbackMode = [bool](Get-Cfg 'feedback' $null)
+$script:FbInFlight = ''   # a batch this run set to picked-up and has not resolved yet (the finally block marks it failed)
 $script:FbPending = @()
 if ($FeedbackSpool) {
     if (-not $ProposeOnly) { throw '-FeedbackSpool is for a supervised -ProposeOnly test only' }
@@ -445,9 +446,9 @@ function Invoke-LessonsPr {
 # The run header + the LOOP.md sections one session needs. Returns the prompt path.
 function New-SessionPrompt {
     param([string]$Kind, [int]$Issue = 0, [string]$SessionModel, [int]$Turns, [datetime]$SessionDeadline, $Q, [string[]]$CloneLines, [string]$LiveHead,
-        [string]$ServerUsed = '', [string]$BuiltLine = '', [string[]]$ExtraLines = @())
+        [string]$ServerUsed = '', [string]$BuiltLine = '', [string[]]$ExtraLines = @(), [string]$Suffix = '')
     $loopMd = [IO.File]::ReadAllText((Join-Path $ScriptsDir 'LOOP.md'))
-    $name = $Kind; if ($Issue -gt 0) { $name = "$Kind-$Issue" }
+    $name = $Kind; if ($Issue -gt 0) { $name = "$Kind-$Issue" }; if ($Suffix) { $name += "-$Suffix" }
     $lines = @()
     if ($Kind -eq 'build') {
         $sections = Get-PromptSections 'build'   # one map: gate-rules.ps1 $PromptSections
@@ -557,8 +558,8 @@ function Set-PrecheckRefused {
 # $BudgetUsd > 0 is passed as --max-budget-usd (a size:small build: gate-rules.ps1 Get-BuildCaps); a stop there is
 # EndClass max-budget (retried once, like max-turns).
 function Invoke-Session {
-    param([string]$Kind, [int]$Issue = 0, [string]$SessionModel, [int]$Turns, [int]$Minutes, [string]$PromptPath, [double]$BudgetUsd = 0)
-    $name = $Kind; if ($Issue -gt 0) { $name = "$Kind-$Issue" }
+    param([string]$Kind, [int]$Issue = 0, [string]$SessionModel, [int]$Turns, [int]$Minutes, [string]$PromptPath, [double]$BudgetUsd = 0, [string]$Suffix = '')
+    $name = $Kind; if ($Issue -gt 0) { $name = "$Kind-$Issue" }; if ($Suffix) { $name += "-$Suffix" }
     $s = [pscustomobject]@{ Kind = $Kind; Issue = $Issue; Model = $SessionModel; Path = (Join-Path $script:LoopHome "logs\run-$RunId.$name.jsonl"); Start = (Get-Date)
         EndClass = 'session-ended'; Status = ''; Reason = ''; Ok = $false; Summary = ''; Turns = 0; Cost = $null; ExitCode = $null }
     $guardMode = 'PROPOSE'; if ($Kind -eq 'build') { $guardMode = 'BUILD' }
@@ -640,7 +641,7 @@ try {
     $pbOk = Test-BudgetAllowsModel -Verdict $budget.Verdict -Model (Get-SessionModel -Kind $pbKind -Config $Cfg -Override $Model)
     if ($script:FeedbackMode) {
         try { $co = @(Update-FeedbackCloseouts -DryRun:$DryRun); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
-        $script:FbPending = @(Get-PendingFeedbackBatches)
+        $script:FbPending = @(Get-PendingFeedbackBatches -DryRun:$DryRun)
         if ($FeedbackSpool) { Write-Log "feedback: TEST spool $($script:FbRoot) (-FeedbackSpool; the real outbox is not read)" }
         Write-Log "feedback: $($script:FbPending.Count) batch(es) waiting for a plan$(if ($script:FbPending.Count) { ': ' + (@($script:FbPending | ForEach-Object { "$($_.BatchId) (apps $($_.Apps -join ','))" }) -join '; ') })"
     }
@@ -884,7 +885,7 @@ try {
                 if (Test-Path -LiteralPath $planDir) { Remove-Item -LiteralPath $planDir -Recurse -Force }
                 New-Item -ItemType Directory -Path $planDir -Force | Out-Null
                 $copy = $(if ($DryRun) { Get-FbCopyDir $fb.BatchId } else { Copy-FeedbackBatch -Pending $fb })
-                if (-not $DryRun) { Set-FeedbackStatus -BatchId $fb.BatchId -State 'picked-up' }
+                if (-not $DryRun) { Set-FeedbackStatus -BatchId $fb.BatchId -State 'picked-up'; $script:FbInFlight = $fb.BatchId }
                 $openPlans = @(); try { $openPlans = @(Get-OpenCommonsPlans) } catch { Write-Log "open plans: $_" 'WARN' }
                 $fb | Add-Member -NotePropertyName OpenPlans -NotePropertyValue $openPlans -Force
                 $opl = @($openPlans | ForEach-Object { '#{0} [{1}] component={2}: {3}' -f $_.Number, ($_.Apps -join ','), $(if ($_.Component) { $_.Component } else { '?' }), $_.Title })
@@ -912,42 +913,67 @@ try {
                 [void]$sessions.Add((Invoke-Session -Kind $kind -SessionModel $sm -Turns ([int]$c.maxTurns) -Minutes $minutes -PromptPath $pp))
                 $proposeRan = ($kind -eq 'propose')
                 if ($fb) {
-                    # the runner, not the session, publishes: every plan must pass Test-PlanPrivacy and cover the batch
-                    try {
-                      if ("$($fb.Kind)" -eq 'app-proposal') {
-                        # one new-app plan (loop:spec); its parts are opened as issues only after Ve approves it
-                        $bc = $Cfg['build']
-                        $caps = @{ Verdict = "$($budget.Verdict)"; Model = "$($bc['model'])"; SmallModel = "$($bc['smallModel'])"; Turns = $bc['maxTurns']; Minutes = $bc['timeoutMinutes']
-                            SmallTurns = $bc['sizeSmallMaxTurns']; SmallUsd = $bc['sizeSmallMaxBudgetUsd'] }
-                        $taken = @(@($fb.OpenPlans) | ForEach-Object { $_.Apps } | Where-Object { $_ })
-                        $res = Get-AppProposalPlan -Pending $fb -PlanDir $planDir -ExistingApps @($fb.ExistingApps) -TakenApps $taken -Caps $caps
-                        $q3 = Get-LoopQueue; $free = 0; $mayOpen = $false; if ($q3) { $free = [int]$q3.slots.free; $mayOpen = [bool]$q3.slots.mayOpenSpec }
-                        $refs = @(Publish-AppProposalPlan -Pending $fb -Result $res -FreeSlots $free -MayOpenSpec $mayOpen -WorkDir (Join-Path $script:LoopHome 'work'))
-                        Complete-FeedbackPlanning -Pending $fb -Refs $refs
-                        [void]$runNotes.Add("Phase B: app proposal $($fb.BatchId) planned as a new-app plan: $($refs -join ', ') (waits for $OwnerName's approval)")
-                      } else {
-                        $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles) -OpenPlans @($fb.OpenPlans)
-                        if (@($res.Problems).Count -eq 0 -and @($res.Plans).Count -eq 0 -and @($res.NotPlannedItems).Count -gt 0) {
-                            # every item is outside the Commons loop (or manual): no issue, the batch needs Ve; a normal outcome
-                            $nv = Complete-FeedbackNeedsVe -Pending $fb -Apps @($res.NotPlannedApps) -Items @($res.NotPlannedItems).Count
-                            Write-Log "feedback $($fb.BatchId): $nv; no issue opened"
-                            [void]$needsVeNotes.Add("feedback batch $($fb.BatchId): $nv")
-                            [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId): $nv (no issue opened)")
-                            $ls = $sessions[$sessions.Count - 1]
-                            if ($ls.Kind -eq 'propose' -and $ls.EndClass -eq 'session-ended' -and $ls.Status -eq 'FAILED') {
-                                Write-Log "session propose: result FAILED ($($ls.Reason)) counted as OK: the runner accepted the batch as needing Ve"
-                                $ls.Status = 'OK'; $ls.Reason = $nv
+                    # the runner, not the session, publishes: every plan must pass Test-PlanPrivacy and cover the batch.
+                    # A plan the checks refuse gets ONE repair session in this run (the exact problems fed back); if it
+                    # still fails, the batch is marked failed (needs-ve) and the run is FAILED: never a silent picked-up.
+                    $repairTried = $false; $planned = $false; $failWhy = ''
+                    while (-not $planned) {
+                        $probs = @(); $pubErr = ''
+                        try {
+                          if ("$($fb.Kind)" -eq 'app-proposal') {
+                            # one new-app plan (loop:spec); its parts are opened as issues only after Ve approves it
+                            $bc = $Cfg['build']
+                            $caps = @{ Verdict = "$($budget.Verdict)"; Model = "$($bc['model'])"; SmallModel = "$($bc['smallModel'])"; Turns = $bc['maxTurns']; Minutes = $bc['timeoutMinutes']
+                                SmallTurns = $bc['sizeSmallMaxTurns']; SmallUsd = $bc['sizeSmallMaxBudgetUsd'] }
+                            $taken = @(@($fb.OpenPlans) | ForEach-Object { $_.Apps } | Where-Object { $_ })
+                            $res = Get-AppProposalPlan -Pending $fb -PlanDir $planDir -ExistingApps @($fb.ExistingApps) -TakenApps $taken -Caps $caps
+                            $probs = @($res.Problems | Where-Object { $_ })
+                            if (-not $probs.Count) {
+                                $q3 = Get-LoopQueue; $free = 0; $mayOpen = $false; if ($q3) { $free = [int]$q3.slots.free; $mayOpen = [bool]$q3.slots.mayOpenSpec }
+                                $refs = @(Publish-AppProposalPlan -Pending $fb -Result $res -FreeSlots $free -MayOpenSpec $mayOpen -WorkDir (Join-Path $script:LoopHome 'work'))
+                                Complete-FeedbackPlanning -Pending $fb -Refs $refs; $planned = $true
+                                [void]$runNotes.Add("Phase B: app proposal $($fb.BatchId) planned as a new-app plan: $($refs -join ', ') (waits for $OwnerName's approval)")
                             }
-                        } else {
-                            $q3 = Get-LoopQueue; $free = 0; if ($q3) { $free = [int]$q3.slots.free }
-                            $refs = @(Publish-FeedbackPlans -Pending $fb -Result $res -FreeSlots $free -WorkDir (Join-Path $script:LoopHome 'work'))
-                            Complete-FeedbackPlanning -Pending $fb -Refs $refs
-                            [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) planned: $($refs -join ', ')")
-                        }
-                      }
-                    } catch {
-                        Write-Log "feedback $($fb.BatchId): $_" 'ERROR'
-                        [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) NOT planned (attempt $($fb.Attempts + 1) of $($script:FbMaxPlanAttempts)): $_")
+                          } else {
+                            $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles) -OpenPlans @($fb.OpenPlans)
+                            $probs = @($res.Problems | Where-Object { $_ })
+                            if (-not $probs.Count -and @($res.Plans).Count -eq 0 -and @($res.NotPlannedItems).Count -gt 0) {
+                                # every item is outside the Commons loop (or manual): no issue, the batch needs Ve; a normal outcome
+                                $nv = Complete-FeedbackNeedsVe -Pending $fb -Apps @($res.NotPlannedApps) -Items @($res.NotPlannedItems).Count; $planned = $true
+                                Write-Log "feedback $($fb.BatchId): $nv; no issue opened"
+                                [void]$needsVeNotes.Add("feedback batch $($fb.BatchId): $nv")
+                                [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId): $nv (no issue opened)")
+                                $ls = $sessions[$sessions.Count - 1]
+                                if ($ls.Kind -eq 'propose' -and $ls.EndClass -eq 'session-ended' -and $ls.Status -eq 'FAILED') {
+                                    Write-Log "session propose: result FAILED ($($ls.Reason)) counted as OK: the runner accepted the batch as needing Ve"
+                                    $ls.Status = 'OK'; $ls.Reason = $nv
+                                }
+                            } elseif (-not $probs.Count) {
+                                $q3 = Get-LoopQueue; $free = 0; if ($q3) { $free = [int]$q3.slots.free }
+                                $refs = @(Publish-FeedbackPlans -Pending $fb -Result $res -FreeSlots $free -WorkDir (Join-Path $script:LoopHome 'work'))
+                                Complete-FeedbackPlanning -Pending $fb -Refs $refs; $planned = $true
+                                [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) planned: $($refs -join ', ')")
+                            }
+                          }
+                        } catch { $pubErr = "$_"; Write-Log "feedback $($fb.BatchId): $pubErr" 'ERROR' }
+                        $left2 = & $minutesLeft
+                        $dec = Get-PlanRetryDecision -Problems $probs -PublishError $pubErr -Planned $planned -RepairTried $repairTried -MinutesLeft $left2
+                        if ($dec.Action -eq 'done') { $script:FbInFlight = ''; break }
+                        if ($dec.Action -eq 'fail') { $failWhy = $dec.Why; break }
+                        Write-Log "feedback $($fb.BatchId): plan check refused: $($dec.Why)" 'WARN'
+                        $repairTried = $true
+                        Write-Log "feedback $($fb.BatchId): one repair session with the $($probs.Count) problem(s)"
+                        $rm = [int][math]::Floor([math]::Min([math]::Min([double]$c.timeoutMinutes, 20), $left2))
+                        $rp = New-SessionPrompt -Kind 'propose' -SessionModel $sm -Turns ([math]::Min([int]$c.maxTurns, 40)) -SessionDeadline ((Get-Date).AddMinutes($rm)) -Q $qb -CloneLines $cloneLines -LiveHead $liveHead -BuiltLine $builtLine -ExtraLines (@($fbLines) + @(Format-PlanRepairLines -Problems $probs -Pending $fb)) -Suffix 'repair'
+                        [void]$sessions.Add((Invoke-Session -Kind 'propose' -SessionModel $sm -Turns ([math]::Min([int]$c.maxTurns, 40)) -Minutes $rm -PromptPath $rp -Suffix 'repair'))
+                    }
+                    if (-not $planned) {
+                        $short = "$failWhy"
+                        $fnote = ''
+                        try { $fnote = Set-FeedbackFailed -BatchId $fb.BatchId -Why $short; $script:FbInFlight = '' } catch { Write-Log "feedback $($fb.BatchId): could not mark failed: $_" 'ERROR' }
+                        [void]$problems.Add("feedback batch $($fb.BatchId) not planned: $short")
+                        [void]$needsVeNotes.Add("feedback batch $($fb.BatchId): $(if ($fnote) { $fnote } else { 'planning failed' }) (retry: innovation\retry-feedback.ps1 -BatchId $($fb.BatchId) -Start)")
+                        [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) NOT planned, marked failed: $short")
                     }
                 }
             }
@@ -1014,6 +1040,10 @@ try {
     Write-Log "run failed: $_" 'ERROR'
     $exitCode = 1
 } finally {
+    # PROJECT (commons): a feedback batch this run set to picked-up and never resolved (the run threw mid-planning)
+    if ($script:FeedbackMode -and $script:FbInFlight -and -not $DryRun) {
+        try { $null = Set-FeedbackFailed -BatchId $script:FbInFlight -Why 'the run stopped while planning it' } catch { Write-Log "feedback $($script:FbInFlight): could not mark failed: $_" 'WARN' }
+    }
     # spec checklists: every run (also NOTHING-TO-DO), so a slice deployed or closed by hand is ticked off
     try {
         $sq = $finalQueue; if (-not $sq) { $sq = $queue }
