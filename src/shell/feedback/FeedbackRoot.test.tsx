@@ -70,13 +70,39 @@ vi.mock("./api", async (importOriginal) => {
     }),
     getInbox: vi.fn(async (): Promise<Inbox> => ({
       spoolReady: true,
-      counts: { draft: 0, submitted: 1, "picked-up": 0, planned: 0, done: 0, rejected: 0 },
+      counts: { draft: 0, submitted: 1, "picked-up": 0, planned: 0, done: 0, rejected: 0, failed: 1 },
       batches: [
         {
           id: "fbb_00000000000000aa",
           submittedAt: now,
           itemCount: 1,
           inbox: { state: "submitted", updatedAt: now, refs: [], spool: "outbox" },
+        },
+        {
+          id: "fbb_00000000000000ab",
+          submittedAt: now,
+          itemCount: 2,
+          inbox: {
+            state: "failed",
+            updatedAt: now,
+            refs: [],
+            spool: "processed",
+            reason: "needs-ve",
+            note: "plan failed 3 times",
+          },
+        },
+        {
+          id: "fbb_00000000000000ac",
+          submittedAt: now,
+          itemCount: 1,
+          inbox: {
+            state: "rejected",
+            updatedAt: now,
+            refs: [],
+            spool: "processed",
+            reason: null,
+            note: null,
+          },
         },
       ],
     })),
@@ -189,6 +215,11 @@ describe("Live feedback", () => {
       area: { app: "other", part: "Sample part" },
     });
     expect(await within(dialog).findByText("Waiting for the loop")).toBeInTheDocument();
+    // Failed and rejected batches: the state label, and "Needs you" plus the note when the loop asks.
+    expect(within(dialog).getByText("Failed")).toBeInTheDocument();
+    expect(within(dialog).getByText("Rejected")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Needs you")).toHaveLength(1);
+    expect(within(dialog).getByText(/plan failed 3 times/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();

@@ -18,7 +18,9 @@ export interface Proposal {
   audience: Audience;
   mustHaves: string[];
 }
-export type InboxState = "submitted" | "picked-up" | "planned" | "done" | "rejected";
+export type InboxState = "submitted" | "picked-up" | "planned" | "done" | "rejected" | "failed";
+/** With `rejected` / `failed`: "needs-ve" means Ve has to look. */
+export type InboxReason = "needs-ve";
 
 export interface Area {
   app: string;
@@ -51,6 +53,10 @@ export interface InboxStatus {
   updatedAt: string;
   refs: string[];
   spool: "outbox" | "processed" | "missing";
+  /** Only with `rejected` / `failed`; missing on older API builds. */
+  reason?: InboxReason | null;
+  /** The loop's short note (ids and counts only, <= 200 printable ASCII), or null. */
+  note?: string | null;
 }
 
 export interface Batch {

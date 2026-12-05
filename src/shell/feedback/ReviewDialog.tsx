@@ -312,6 +312,7 @@ const STATE_TEXT: Record<api.InboxState, string> = {
   planned: "Planned",
   done: "Done",
   rejected: "Rejected",
+  failed: "Failed",
 };
 
 function when(iso: string | null): string {
@@ -365,6 +366,13 @@ function Sent({ batch }: { batch: api.Batch }) {
                   {STATE_TEXT[b.inbox.state] ?? b.inbox.state}
                   {b.inbox.refs.length > 0 && <span className="num"> · {b.inbox.refs.join(", ")}</span>}
                 </span>
+                {(b.inbox.reason === "needs-ve" || b.inbox.note) && (
+                  <span className="fb-inbox__why">
+                    {b.inbox.reason === "needs-ve" && <span className="fb-inbox__needs">Needs you</span>}
+                    {b.inbox.reason === "needs-ve" && b.inbox.note && " · "}
+                    {b.inbox.note}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

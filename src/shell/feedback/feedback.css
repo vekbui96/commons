@@ -501,8 +501,20 @@
   color: var(--ok);
 }
 
-.fb-inbox__state[data-state="rejected"] {
+.fb-inbox__state[data-state="rejected"],
+.fb-inbox__state[data-state="failed"] {
   color: var(--danger);
+}
+
+.fb-inbox__why {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.fb-inbox__needs {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
 }
 
 /* ---------- Hover, focus, forced colors ---------- */
