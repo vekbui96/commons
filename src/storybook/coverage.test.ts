@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 const UI = join(ROOT, "src", "ui");
 
-/** Shell parts reused across the site (rows, tiles, dialogs, the feedback tools). */
+/** Shell parts reused across the site (rows, tiles, dialogs, the feedback tools), and apps' reusable parts. */
 const SHELL_PARTS = [
   "src/shell/Home.tsx",
   "src/shell/TabCarousel.tsx",
@@ -23,6 +23,15 @@ const SHELL_PARTS = [
   "src/shell/feedback/ReviewDialog.tsx",
   "src/shell/feedback/proposal/ProposeRow.tsx",
   "src/shell/feedback/proposal/ProposalDialog.tsx",
+  // 3D studio's reusable parts (private app).
+  "src/apps/3d-studio/PictureInput.tsx",
+  "src/apps/3d-studio/SpecChecklist.tsx",
+  "src/apps/3d-studio/ParamSliders.tsx",
+  "src/apps/3d-studio/JobStatus.tsx",
+  "src/apps/3d-studio/ReviewTimeline.tsx",
+  "src/apps/3d-studio/VersionHistory.tsx",
+  "src/apps/3d-studio/Presets.tsx",
+  "src/apps/3d-studio/StlViewer.tsx",
 ];
 
 const storyOf = (file: string) => file.replace(/\.tsx$/, ".stories.tsx");
