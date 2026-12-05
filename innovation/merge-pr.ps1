@@ -54,6 +54,11 @@ try {
     $apCode = $LASTEXITCODE; $ErrorActionPreference = $prevEap
     Write-Log "check-approval: exit $apCode $($ap -join ' ')"
     if ($apCode -ne 0) { Refuse "issue #$Issue is not buildable: $($ap -join ' ')" }
+    # PROJECT (commons): the issue's labels (verified above) decide the new-app exceptions in Test-MergeLine
+    $apj = $null; try { $apj = (@($ap | Where-Object { "$_".TrimStart().StartsWith('{') }) | Select-Object -Last 1) | ConvertFrom-Json } catch { }
+    $script:MergeIssueLabels = @($(if ($apj) { @($apj.labels) } else { @() }) | Where-Object { $_ } | ForEach-Object { "$_" })
+    $newApp = Get-NewAppMergeContext
+    if ($newApp) { Write-Log "new-app step: app $($newApp.App)$(if ($newApp.MakePublic) { ' (Make public)' })" }
 
     # ---- 2. the PR itself ------------------------------------------------------------
     $p = Get-GhJson @('api', "repos/$Slug/pulls/$Pr")
@@ -65,6 +70,15 @@ try {
     if ($p.user.login -ne $script:Owner) { Refuse "PR opened by $($p.user.login)" }
     $headSha = $p.head.sha
     Write-Log "PR #$Pr head $headSha branch $($p.head.ref)"
+    # PROJECT (commons): the repos are public. The PR title, body and commit messages must not quote a private
+    # feedback note or app-proposal text (feedback.ps1 shingles), like the added lines below.
+    $sh = Get-NoteShingles
+    $leak = Test-NoteLeak -Text "$($p.title)`n$($p.body)" -Shingles $sh
+    if ($leak) { Refuse "the PR title or body $leak (feedback stays on server-pc)" }
+    foreach ($cm in @(Get-GhJson @('api', "repos/$Slug/pulls/$Pr/commits?per_page=100") | Where-Object { $_ })) {
+        $leak = Test-NoteLeak -Text "$($cm.commit.message)" -Shingles $sh
+        if ($leak) { Refuse "commit $("$($cm.sha)".Substring(0, 7)) message $leak (feedback stays on server-pc)" }
+    }
 
     # ---- 3. what it changes ----------------------------------------------------------
     $files = @()
@@ -81,7 +95,11 @@ try {
             # PROJECT (commons): repos[].allowPaths (the ops-hub clone: dashboard/src and dashboard/test only)
             $scope = Test-RepoAllowedPath -RepoName $repoCfg.name -Path $name
             if ($scope) { Refuse "PR $scope" }
+            # PROJECT (commons): the Make public step changes only its own app's folder
+            if ($newApp -and $newApp.MakePublic -and $name.Replace('\', '/') -notmatch ('^src/apps/' + [regex]::Escape($newApp.App) + '/')) { Refuse "the Make public step may change only src/apps/$($newApp.App)/ (saw $name)" }
         }
+        # GitHub leaves out the patch of a very large diff: added lines nobody can check are refused
+        if (-not "$($f.patch)" -and [int]$f.additions -gt 0) { Refuse "$($f.filename): GitHub gives no diff for it (too large), so its added lines cannot be checked; split the change" }
         foreach ($line in @("$($f.patch)" -split "`n" | Where-Object { $_.StartsWith('+') -and -not $_.StartsWith('+++') })) {
             $why = Test-MergeLine -File $f.filename -Line $line
             if ($why) { Refuse $why }
@@ -92,6 +110,13 @@ try {
     # ---- 4. server deployability (decided BEFORE merging) ------------------------------
     Invoke-Git -Repo $clone -Arguments @('fetch', 'origin', '--prune') -Quiet | Out-Null
     Invoke-Git -Repo $clone -Arguments @('fetch', 'origin', "refs/heads/$($p.head.ref)") -Quiet | Out-Null
+    # PROJECT (commons): Make public needs the per-app leak guard (public-commons-page) in the merged tree
+    if ($newApp -and $newApp.MakePublic) {
+        if ($repoCfg.area -ne 'front') { Refuse "the Make public step changes only the commons front end, not $($repoCfg.name)" }
+        $lg = Invoke-Git -Repo $clone -Arguments @('cat-file', '-e', "$($headSha):src/apps/$($newApp.App)/parts.test.ts") -AllowFail -Quiet
+        if ($lg.Code -ne 0) { Refuse "Make public without the leak guard: src/apps/$($newApp.App)/parts.test.ts is not in the PR head" }
+        Write-Log "make public: leak guard src/apps/$($newApp.App)/parts.test.ts present"
+    }
     # PROJECT (commons): the hub dashboard deploys by fast-forwarding D:\hub; decide BEFORE merging that it can
     if (Test-IsHubUiRepo $repoCfg.name) {
         $hubWhy = Test-HubUiDeployable -Clone $clone

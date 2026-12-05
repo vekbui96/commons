@@ -165,7 +165,22 @@ if (-not (Get-Lock)) {
 
 # The queue as check-approval.ps1 -List sees it (buildable, retry, labels, slots, specs, slicesToOpen,
 # waitingOnOwner), or $null when that failed. Runs it as its own process, exactly like merge-pr.ps1 does.
+# PROJECT (commons): a new-app plan Ve approved gets its parts opened as slice issues here (feedback.ps1
+# Open-NewAppSlices, runner side, before anything else looks at the queue), then the queue is read again so the
+# first part is buildable in this same run.
 function Get-LoopQueue {
+    $q = Get-LoopQueueCore
+    if ($script:FeedbackMode -and $null -ne $q -and -not ($DryRun -and $QueueFile)) {
+        $op = @(); try { $op = @(Open-NewAppSlices -Q $q -DryRun:$DryRun) } catch { Write-Log "new app parts: $_" 'WARN' }
+        if ($op.Count) {
+            Write-Log "new app parts opened: $($op -join ', ')"
+            [void]$runNotes.Add("New app: opened the parts of an approved plan: $($op -join ', ')")
+            $q2 = Get-LoopQueueCore; if ($null -ne $q2) { $q = $q2 }
+        }
+    }
+    return $q
+}
+function Get-LoopQueueCore {
     if ($DryRun -and $QueueFile) { Write-Log "dry run: queue read from $QueueFile"; return ([IO.File]::ReadAllText($QueueFile) | ConvertFrom-Json) }
     try {
         $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -451,12 +466,15 @@ function New-SessionPrompt {
         if ($BuiltLine) { $lines += "- EARLIER_THIS_RUN: $BuiltLine" }
         # innovation/LESSONS.md (lessons.ps1): context from past failures, never over the hard rules
         $lines += @(Format-LessonPromptLines -Lessons @(Get-RunLessons))
+        # PROJECT (commons): a step of a new-app plan (feedback.ps1 Get-NewAppBuildLines): NEW_APP, SKETCHES, MAKE_PUBLIC
+        if ($script:FeedbackMode) { try { $lines += @(Get-NewAppBuildLines -Labels @(Get-QueueLabels $Q $Issue)) } catch { Write-Log "new app header for #${Issue}: $_" 'WARN' } }
         $lines += @($ExtraLines)
     } else {
         $sections = Get-PromptSections 'propose'
         $lines += "# $title innovation loop run ${RunId}: proposal session (Phase B)"
         $lines += ''
-        if ($script:FeedbackMode) { $lines += '- JOB: Phase B only (section 5): plan the ONE feedback batch below, one plan file per target app (or per merged group), with order and dependencies. Open no issue (the runner publishes the plans after its privacy check). Build, merge and deploy nothing. Then end (section 6).' }
+        if ($script:FeedbackMode -and $script:FbPlanKind -eq 'app-proposal') { $lines += '- JOB: Phase B only (section 5, "App proposals"): plan the ONE app proposal below as ONE new-app plan, PLAN_DIR\proposal.json, with ordered parts. Open no issue (the runner publishes the plan after its checks; Ve approves it before anything is built). Build, merge and deploy nothing. Then end (section 6).' }
+        elseif ($script:FeedbackMode) { $lines += '- JOB: Phase B only (section 5): plan the ONE feedback batch below, one plan file per target app (or per merged group), with order and dependencies. Open no issue (the runner publishes the plans after its privacy check). Build, merge and deploy nothing. Then end (section 6).' }
         else { $lines += '- JOB: Phase B only (section 5): open the approved specs'' next slices, then new proposals, within the slots. Build, merge and deploy nothing. Then end (section 6).' }
         $lines += @($ExtraLines)
         if ($BuiltLine) { $lines += "- BUILT_THIS_RUN: $BuiltLine   (separate build sessions; mention them in your summary)" }
@@ -509,7 +527,11 @@ function Get-BuildPrecheck {
         }
         if ($set.Count -lt 20) { $out.Why = "only $($set.Count) files listed on main: not checked"; return $out }
         $iss = Get-GhJson @('api', "repos/$($script:HubRepo)/issues/$Issue")
-        $r = Get-ProposalPathCheck -Body "$($iss.body)" -Exists { param($p) $set.Contains($p) } -Roots @($roots)
+        # PROJECT (commons): a step of a new-app plan names files of the app it creates: they count as there
+        $lbl = @($iss.labels | ForEach-Object { "$($_.name)" })
+        $newDir = ''
+        if ($lbl -contains 'kind:new-app') { $na = @($lbl | Where-Object { $_ -match '^app:[a-z0-9]+(?:-[a-z0-9]+)*$' }); if ($na.Count -eq 1) { $newDir = "src/apps/$($na[0].Substring(4))/" } }
+        $r = Get-ProposalPathCheck -Body "$($iss.body)" -Exists { param($p) $set.Contains($p) -or ($newDir -and $p.StartsWith($newDir)) } -Roots @($roots)
         $out.Refuse = [bool]$r.Refuse; $out.Why = $r.Why
         if (@($r.Paths).Count -gt 0) {
             $st = @($r.Paths | ForEach-Object { if (@($r.Missing) -contains $_) { "$_ (NOT on main)" } else { "$_ (on main)" } })
@@ -828,9 +850,18 @@ try {
                 try { $co = @(Update-FeedbackCloseouts); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
                 $script:FbPending = @(Get-PendingFeedbackBatches)
             }
-            $fb = @($script:FbPending)[0]
-            if (-not $fb) { $why = 'no feedback batch waiting for a plan' }
-            elseif ($null -ne $qb -and [int]$qb.slots.free -lt @($fb.Apps).Count) { $why = "batch $($fb.BatchId) needs $(@($fb.Apps).Count) plan slot(s), $($qb.slots.free) free (cap $($qb.slots.cap)); it waits" }
+            # the oldest batch that fits now: feedback needs one slot per target app; an app proposal needs one slot and
+            # no other plan with parts (loop:spec) awaiting review (gate-rules.ps1 MayOpenSpec), so it waits alone
+            $waitWhy = @()
+            foreach ($cand in @($script:FbPending)) {
+                $need = [int]$cand.SlotsNeeded; if ($need -lt 1) { $need = [math]::Max(1, @($cand.Apps).Count) }
+                if ($null -ne $qb -and [int]$qb.slots.free -lt $need) { $waitWhy += "batch $($cand.BatchId) needs $need plan slot(s), $($qb.slots.free) free (cap $($qb.slots.cap))"; continue }
+                if ("$($cand.Kind)" -eq 'app-proposal' -and $null -ne $qb -and -not $qb.slots.mayOpenSpec) { $waitWhy += "app proposal $($cand.BatchId) waits: another new-app plan still awaits review"; continue }
+                $fb = $cand; break
+            }
+            if (-not @($script:FbPending).Count) { $why = 'no feedback batch waiting for a plan' }
+            elseif (-not $fb) { $why = "$($waitWhy -join '; '); it waits" }
+            $script:FbPlanKind = $(if ($fb) { "$($fb.Kind)" } else { '' })
         }
         if ($kind -eq 'propose' -and -not $why) {
             if ($null -ne $qb -and [int]$qb.slots.newThisRun -le 0) { $why = "no free proposal slot ($(@($qb.slots.awaitingReview).Count) awaiting review, cap $($qb.slots.cap))" }
@@ -857,10 +888,22 @@ try {
                 $openPlans = @(); try { $openPlans = @(Get-OpenCommonsPlans) } catch { Write-Log "open plans: $_" 'WARN' }
                 $fb | Add-Member -NotePropertyName OpenPlans -NotePropertyValue $openPlans -Force
                 $opl = @($openPlans | ForEach-Object { '#{0} [{1}] component={2}: {3}' -f $_.Number, ($_.Apps -join ','), $(if ($_.Component) { $_.Component } else { '?' }), $_.Title })
-                $fbLines = @("- BATCH: $($fb.BatchId)   (target apps: $($fb.Apps -join ', '); $(@($fb.Batch.items).Count) item(s))",
-                    "- BATCH_DIR: $copy   (items.md + screenshots; PRIVATE, read-only for you)",
-                    "- PLAN_DIR: $planDir   (write one <app>.json per plan here, LOOP.md section 5)",
-                    "- OPEN_PLANS (open loop:commons plans of earlier batches; check overlap and dependencies, LOOP.md section 5 step 6): $(if ($opl.Count) { $opl -join '; ' } else { 'none' })")
+                if ("$($fb.Kind)" -eq 'app-proposal') {
+                    # PROJECT (commons): an app proposal (feedback.ps1 App proposals): one plan, a new app id
+                    $existing = @(); try { $existing = @(Get-ExistingAppIds) } catch { Write-Log "existing apps: $_" 'WARN' }
+                    $fb | Add-Member -NotePropertyName ExistingApps -NotePropertyValue $existing -Force
+                    $fbLines = @("- BATCH: $($fb.BatchId)   (an APP PROPOSAL: visibility $($fb.Proposal.visibility); $(@($fb.Batch.items).Count) sketch(es))",
+                        "- BATCH_DIR: $copy   (items.md with the idea + sketches; PRIVATE, read-only for you)",
+                        "- PLAN_DIR: $planDir   (write ONE file, proposal.json, LOOP.md section 5 'App proposals')",
+                        "- SUGGESTED_APP_ID: $(ConvertTo-AppSlug -Name "$($fb.Proposal.name)" -BatchId $fb.BatchId)",
+                        "- EXISTING_APPS (taken ids, never reuse): $(@($existing + @($openPlans | ForEach-Object { $_.Apps }) | Where-Object { $_ } | Sort-Object -Unique) -join ', ')",
+                        "- PART_CAP: at most $([int](Get-Cfg 'feedback.proposal.maxParts' 6)) parts, each Size S or M$(if ("$($fb.Proposal.visibility)" -eq 'public') { '; the runner adds the last part, Make public' })")
+                } else {
+                    $fbLines = @("- BATCH: $($fb.BatchId)   (target apps: $($fb.Apps -join ', '); $(@($fb.Batch.items).Count) item(s))",
+                        "- BATCH_DIR: $copy   (items.md + screenshots; PRIVATE, read-only for you)",
+                        "- PLAN_DIR: $planDir   (write one <app>.json per plan here, LOOP.md section 5)",
+                        "- OPEN_PLANS (open loop:commons plans of earlier batches; check overlap and dependencies, LOOP.md section 5 step 6): $(if ($opl.Count) { $opl -join '; ' } else { 'none' })")
+                }
             }
             $pp = New-SessionPrompt -Kind 'propose' -SessionModel $sm -Turns ([int]$c.maxTurns) -SessionDeadline ((Get-Date).AddMinutes($minutes)) -Q $qb -CloneLines $cloneLines -LiveHead $liveHead -BuiltLine $builtLine -ExtraLines $fbLines
             if ($DryRun) {
@@ -871,6 +914,18 @@ try {
                 if ($fb) {
                     # the runner, not the session, publishes: every plan must pass Test-PlanPrivacy and cover the batch
                     try {
+                      if ("$($fb.Kind)" -eq 'app-proposal') {
+                        # one new-app plan (loop:spec); its parts are opened as issues only after Ve approves it
+                        $bc = $Cfg['build']
+                        $caps = @{ Verdict = "$($budget.Verdict)"; Model = "$($bc['model'])"; SmallModel = "$($bc['smallModel'])"; Turns = $bc['maxTurns']; Minutes = $bc['timeoutMinutes']
+                            SmallTurns = $bc['sizeSmallMaxTurns']; SmallUsd = $bc['sizeSmallMaxBudgetUsd'] }
+                        $taken = @(@($fb.OpenPlans) | ForEach-Object { $_.Apps } | Where-Object { $_ })
+                        $res = Get-AppProposalPlan -Pending $fb -PlanDir $planDir -ExistingApps @($fb.ExistingApps) -TakenApps $taken -Caps $caps
+                        $q3 = Get-LoopQueue; $free = 0; $mayOpen = $false; if ($q3) { $free = [int]$q3.slots.free; $mayOpen = [bool]$q3.slots.mayOpenSpec }
+                        $refs = @(Publish-AppProposalPlan -Pending $fb -Result $res -FreeSlots $free -MayOpenSpec $mayOpen -WorkDir (Join-Path $script:LoopHome 'work'))
+                        Complete-FeedbackPlanning -Pending $fb -Refs $refs
+                        [void]$runNotes.Add("Phase B: app proposal $($fb.BatchId) planned as a new-app plan: $($refs -join ', ') (waits for $OwnerName's approval)")
+                      } else {
                         $res = Get-FeedbackPlans -Pending $fb -PlanDir $planDir -Shingles (Get-NoteShingles) -OpenPlans @($fb.OpenPlans)
                         if (@($res.Problems).Count -eq 0 -and @($res.Plans).Count -eq 0 -and @($res.NotPlannedItems).Count -gt 0) {
                             # every item is outside the Commons loop (or manual): no issue, the batch needs Ve; a normal outcome
@@ -889,6 +944,7 @@ try {
                             Complete-FeedbackPlanning -Pending $fb -Refs $refs
                             [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) planned: $($refs -join ', ')")
                         }
+                      }
                     } catch {
                         Write-Log "feedback $($fb.BatchId): $_" 'ERROR'
                         [void]$runNotes.Add("Phase B: feedback batch $($fb.BatchId) NOT planned (attempt $($fb.Attempts + 1) of $($script:FbMaxPlanAttempts)): $_")
