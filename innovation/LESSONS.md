@@ -19,6 +19,8 @@ protected, so the owner merges it.
 
 ## Lessons
 
+- 2026-12-05 [tests] merge-pr refuses any tailnet host name added in a new test file, even one copied from an existing test: compare against the fixture's own value (e.g. makeWork().loopsUrl) instead.
+- 2026-12-05 [guard] The guard blocks git stash push because it reads it as a push: for a fail-first run, commit locally, check out main's version of the files, then restore them from HEAD.
 - 2026-12-04 [design] Ve reverted the "header aligned to content column" change (ops-hub 192, PR 10): he wants the full-width homepage header; do not re-propose it.
 - 2026-12-03 [pages] A static-only Pages change (no JS or CSS string) is verified by comparing the served bytes of the changed file, not by a string in the bundle.
 - 2026-12-03 [guard] The guard once refused git commands because a rule meant for "set" commands matched a branch name ending in "set": when an ordinary git command is blocked, check the branch name first.
