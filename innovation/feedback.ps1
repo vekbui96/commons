@@ -208,7 +208,7 @@ function Test-PlanPrivacy {
 # be lower) or open loop:commons plans of earlier batches (OpenPlans). The runner renders a plain step line and
 # the machine-readable `<!-- loop-deps: {...} -->` marker at the top of every issue (Format-PlanDepsHeader), and
 # the build waits until every dependency is closed with loop:deployed (Limit-QueueByDeps).
-# A target app whose items are ALL under notPlanned (outside the Commons loop, e.g. `ops` = the ops hub's own repo, or
+# A target app whose items are ALL under notPlanned (outside the Commons loop, e.g. an Ops item that needs the hub's oversight code, or
 # manual / rule 8) has a plan file with "parts": [] and every item in notPlanned: it opens no issue (NotPlannedApps).
 # Returns @{ Plans = [ @{ App; Apps; Title; Body; Labels; Order; Of; Component; Deps } ]; Problems = [string];
 #            NotPlannedApps = [string]; NotPlannedItems = [string] (items under notPlanned in any plan) }.
@@ -233,6 +233,9 @@ function Get-FeedbackPlans {
     $openRefs = @($OpenPlans | Where-Object { $_ } | ForEach-Object { "$($_.Ref)" })
     $covered = @{}
     $areas = @((Get-Cfg 'repos' @()) | ForEach-Object { "$($_.area)" })
+    $hubRepoName = "$(Get-Cfg 'hubUi.repo' '')"
+    $hubArea = "$(@((Get-Cfg 'repos' @()) | Where-Object { $hubRepoName -and $_.name -eq $hubRepoName } | ForEach-Object { $_.area }) | Select-Object -First 1)"
+    $hubApps = @(Get-Cfg 'hubUi.apps' @() | ForEach-Object { "$_" })
     $files = @(); if (Test-Path -LiteralPath $PlanDir) { $files = @(Get-ChildItem -LiteralPath $PlanDir -Filter '*.json' -File) }
     foreach ($f in $files) {
         $why = { param($w) "$($f.Name): $w" }
@@ -297,6 +300,8 @@ function Get-FeedbackPlans {
             $ids = @($pt.items | ForEach-Object { "$_" })
             if ($ids.Count -lt 1 -or @($ids | Where-Object { $itemIds -notcontains $_ -or $myApps -notcontains $appOf[$_] }).Count) { $bad = "part $k lists an item that is not this plan's app(s)"; break }
             $pa = @($pt.areas | ForEach-Object { "$_" }); if (@($pa | Where-Object { $areas -notcontains $_ }).Count -or $pa.Count -lt 1) { $bad = "part $k areas must be from: $($areas -join ', ')"; break }
+            # the hub-ui area (the ops hub dashboard repo) is only for items about Ops (hubUi.apps)
+            if ($hubArea -and $pa -contains $hubArea -and @($ids | Where-Object { $hubApps -notcontains $appOf[$_] }).Count) { $bad = "part $k uses area $hubArea for an item that is not about $($hubApps -join '/') (the ops hub dashboard)"; break }
             $planAreas += $pa
             foreach ($i in $ids) { $covered[$i] = $true }
             $lines += "- [x] **P$k** ($($pa -join '+')) $("$($pt.text)".Trim() -replace '\s+', ' ')  ``items: $($ids -join ' ')``"

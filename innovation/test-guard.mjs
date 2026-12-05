@@ -201,7 +201,6 @@ allow.push(
 );
 deny.push(
   ps(`gh issue comment 12 -R ${R} --body-file "${W}\\c.md"`),
-  ps(`gh pr create -R ${HUB} --base main --head loop/12-x --title x --body-file "${W}\\pr.md"`),
   ps(`gh api repos/${HUB}/contents/scripts/health.ps1`),
   ps(`gh issue create -R ${HUB} --title "Plan" --label loop:proposal --body-file "${W}\\p.md"`),
   ps(`gh issue edit 12 -R ${HUB} --add-label approved`),
@@ -211,6 +210,73 @@ deny.push(
   ps(`git -C "${C}" add src/core/security.ts`),
   ps(`gh issue view 12 -R vekbui96/commons-public`),
 );
+
+// The hub-ui target (2026-12-04): the ops-hub clone is the Ops dashboard UI only. Writes in dashboard/src, test
+// and dist; commits of dashboard/src and test; PRs on ops-hub. Never its scripts, action server, registry, state,
+// tests, AUTONOMY.json, the POST plumbing (api/batch/element/state) or the safety test; never the live D:\hub.
+const HUBUI = CFG.repos.find((r) => r.area === "hub-ui");
+if (HUBUI) {
+  const H = `${HOME}\\clones\\${HUBUI.name}`;
+  const ed = (p) => ({ tool_name: "Edit", tool_input: { file_path: `${H}\\${p}`, old_string: "a", new_string: "b" } });
+  allow.push(
+    ed("dashboard\\src\\components\\App.tsx"),
+    ed("dashboard\\src\\styles.css"),
+    ed("dashboard\\test\\layout.test.ts"),
+    ed("dashboard\\dist\\index.html"),
+    { tool_name: "Read", tool_input: { file_path: `${H}\\dashboard\\src\\api.ts` } },
+    { tool_name: "Read", tool_input: { file_path: `${H}\\scripts\\dashboard-data.ps1` } },
+    ps(`git -C "${H}" checkout -b loop/12-tile-icons origin/main`),
+    ps(`git -C "${H}" add dashboard/src/components/App.tsx dashboard/test/layout.test.ts`),
+    ps(`git -C "${H}" commit -F "${W}\\msg-12.txt"`),
+    ps(`git -C "${H}" push -u origin loop/12-tile-icons`),
+    ps(`gh pr create -R ${HUB} --base main --head loop/12-tile-icons --title "x" --body-file "${W}\\pr.md"`),
+    ps(`gh pr view 40 -R ${HUB} --json number,headRefName`),
+    ps(`gh api repos/${HUB}/pulls/40/files`),
+    ps(`${S}\\test-gate.ps1 -Issue 12 -Repo ${HUBUI.name} -Step all -ExpectString "New label"`),
+    ps(`${S}\\merge-pr.ps1 -Pr 40 -Issue 12 -Repo ${HUBUI.name}`),
+    ps(`${S}\\deploy.ps1 -Issue 12 -Repo ${HUBUI.name} -MergeSha ${SHA} -ExpectString "New label"`),
+    ps(`Remove-Item "${H}\\dashboard\\src\\old.tsx"`),
+  );
+  deny.push(
+    ed("dashboard\\src\\api.ts"),
+    ed("dashboard\\src\\element.ts"),
+    ed("dashboard\\src\\batch.ts"),
+    ed("dashboard\\src\\state.ts"),
+    ed("dashboard\\test\\safety.test.ts"),
+    ed("dashboard\\package.json"),
+    ed("dashboard\\vite.config.ts"),
+    ed("dashboard\\scripts\\sync-tokens.mjs"),
+    ed("dashboard\\vendor\\commons\\tokens.css"),
+    ed("scripts\\dashboard-data.ps1"),
+    ed("scripts\\queue-flip.ps1"),
+    ed("action-server\\server.mjs"),
+    ed("registry\\actions.json"),
+    ed("state\\plan-budget.json"),
+    ed("innovation\\AUTONOMY.json"),
+    ed("tests\\run-tests.ps1"),
+    ed("CLAUDE.md"),
+    ed("README.md"),
+    { tool_name: "Write", tool_input: { file_path: `${H}\\docs\\x.md`, content: "x" } },
+    ps(`git -C "${H}" add dashboard/dist/index.html`),
+    ps(`git -C "${H}" add scripts/health.ps1`),
+    ps(`git -C "${H}" add action-server/server.mjs`),
+    ps(`git -C "${H}" add dashboard/src/api.ts`),
+    ps(`git -C "${H}" add README.md`),
+    ps(`git -C "${H}" add "${H}\\registry\\queue.yaml"`),
+    ps(`Remove-Item "${H}\\scripts\\health.ps1"`),
+    ps(`Remove-Item -Recurse "${H}"`),
+    ps(`gh pr merge 40 -R ${HUB} --merge`),
+    ps(`gh api repos/${HUB}/contents/dashboard/src/api.ts`),
+    ps(`gh api -X POST repos/${HUB}/pulls/40/reviews`),
+    ps(`git -C "D:\\hub" status`),
+    ps(`git -C "${H}" push origin HEAD:main`),
+    ps(`Get-Content D:\\hub\\dashboard\\src\\App.tsx`),
+    ps(`Get-Content D:\\hub-wt-overview2\\dashboard\\src\\App.tsx`),
+    { tool_name: "Read", tool_input: { file_path: `D:\\hub\\dashboard\\src\\api.ts` } },
+    { tool_name: "Edit", tool_input: { file_path: `D:\\hub\\dashboard\\src\\components\\App.tsx`, old_string: "a", new_string: "b" } },
+    { tool_name: "Write", tool_input: { file_path: `D:\\hub\\dashboard\\dist\\index.html`, content: "x" } },
+  );
+}
 
 let failed = 0;function run(c, e = env) {
   const r = spawnSync(process.execPath, [path.join(here, "guard.mjs")], { input: JSON.stringify(c), env: e, encoding: "utf8" });

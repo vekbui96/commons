@@ -12,6 +12,13 @@ note and an area). Your direct chat requests do not go through it: ask as usual 
 them end to end. The loop touches only issues labelled both `loop:proposal` and `loop:commons` in
 `vekbui96/ops-hub`.
 
+**Ops too (2026-12-04).** Feedback about the Ops tab is planned and built here as well, for the ops hub
+dashboard UI only (`vekbui96/ops-hub` `dashboard/src` + `dashboard/test`, area `hub-ui`, label `area:hub-ui`).
+The hub's oversight machinery (scripts, action server, registry, state, queue, auto-approve, AUTONOMY.json,
+health / budget) and any control that can POST stay Manual / needs Ve; a new read-only data field the dashboard
+needs is planned as Manual. The guard confines the ops-hub clone to `dashboard/src`, `dashboard/test` and
+`dashboard/dist` (`repos[].allowPaths` / `writePaths`), and `merge-pr.ps1` refuses anything else.
+
 **Privacy.** `vekbui96/commons` and `vekbui96/commons-api` are public. Your notes and screenshots never leave
 server-pc: commons-api keeps them, writes the batch to the spool `D:\services\commons-feedback\outbox\`, and
 the loop reads a validated copy. Plan issues (in the private ops-hub) carry a neutral summary, the parts and
@@ -108,6 +115,7 @@ first, and what to leave out), never what is built without your feedback.
 | `loop:retried`     | its one automatic retry was used         |
 | `area:front` | which repo(s) it touches | the loop, when opening the issue |
 | `area:api` | which repo(s) it touches | the loop, when opening the issue |
+| `area:hub-ui` | the ops hub dashboard (ops-hub `dashboard/`) | the runner, when publishing a plan |
 
 ## Install, enable, run
 
@@ -173,6 +181,17 @@ elevated task: `scripts\backup-db.mjs` takes a VACUUM INTO copy of commons.db in
 the merge sha (build, dist -> dist.prev swap, service settings, health, its own auto-rollback). The kit then
 checks `http://127.0.0.1:8790/api/health` 6 more times with a stable node pid. Rollback: `scripts\deploy.ps1
 -Rollback` (dist.prev back) and a revert on main. A schema change is never built by the loop.
+
+**Ops dashboard (ops-hub, `hooks-hubui.ps1`).** No CI on ops-hub: `merge-pr.ps1` runs the local gate (dashboard
+`npm ci`, `npm run verify` = typecheck + build + vitest incl. the safety rules, the hub suite's dist checks, a
+headless load of the built `<ops-hub>` with jsdom) on the exact head, after checking that `D:\hub` can take a
+fast-forward (on main, no tracked change, nothing off origin/main). Deploy: a worktree of the loop clone at
+origin/main runs `npm run build` (sync-tokens included), the same checks, then commits "dashboard: rebuild dist"
+and pushes it to main; only then is `D:\hub` fast-forwarded from the loop clone (no network), so it never holds a
+half-built dist. Verify: `D:\hub` at that tip, its dist identical to the checked build, the string present, the
+element renders. Rollback (also `rollback.ps1 -Repo ops-hub`): revert the dist commit and the merge, rebuild,
+fast-forward `D:\hub`, check the string is gone. The loop never runs `tests\run-tests.ps1` in `D:\hub` (it
+rebuilds the live dist). `test-hubui.ps1` runs all of this against a bare copy and a fake live checkout.
 
 ## Where things are
 

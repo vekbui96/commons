@@ -78,6 +78,9 @@ try {
         foreach ($name in @($f.filename, $f.previous_filename) | Where-Object { $_ }) {
             $hit = Test-ProtectedPath $name
             if ($hit) { Refuse "PR touches protected path $name ($hit): manual / needs Ve" }
+            # PROJECT (commons): repos[].allowPaths (the ops-hub clone: dashboard/src and dashboard/test only)
+            $scope = Test-RepoAllowedPath -RepoName $repoCfg.name -Path $name
+            if ($scope) { Refuse "PR $scope" }
         }
         foreach ($line in @("$($f.patch)" -split "`n" | Where-Object { $_.StartsWith('+') -and -not $_.StartsWith('+++') })) {
             $why = Test-MergeLine -File $f.filename -Line $line
@@ -89,6 +92,12 @@ try {
     # ---- 4. server deployability (decided BEFORE merging) ------------------------------
     Invoke-Git -Repo $clone -Arguments @('fetch', 'origin', '--prune') -Quiet | Out-Null
     Invoke-Git -Repo $clone -Arguments @('fetch', 'origin', "refs/heads/$($p.head.ref)") -Quiet | Out-Null
+    # PROJECT (commons): the hub dashboard deploys by fast-forwarding D:\hub; decide BEFORE merging that it can
+    if (Test-IsHubUiRepo $repoCfg.name) {
+        $hubWhy = Test-HubUiDeployable -Clone $clone
+        if ($hubWhy) { Refuse "the hub dashboard cannot be deployed now: $hubWhy" }
+        Write-Log 'hub checkout deployable (on main, clean, on origin/main)'
+    }
     if ($script:ServerEnabled -and "$(Get-Cfg 'server.repo')" -eq $repoCfg.name) {
         $base = Get-GitValue -Repo $clone -Arguments @('merge-base', 'origin/main', $headSha)
         $plan = Get-ServerPlan -Repo $clone -Target $headSha -OwnCommitsFrom $base

@@ -42,6 +42,11 @@ $repoCfg = Get-RepoCfg $Repo
 $clone = Get-ClonePath $repoCfg.name
 $isServerRepo = $script:ServerEnabled -and ("$(Get-Cfg 'server.repo')" -eq $repoCfg.name)
 $isFrontRepo = ($script:FrontendMode -ne 'none') -and ("$(Get-Cfg 'frontend.repo')" -eq $repoCfg.name)
+# PROJECT (commons): the ops hub dashboard (hooks-hubui.ps1): rebuild + commit dist, fast-forward D:\hub, verify.
+# Its rollback runs through Invoke-RevertOnMain (overridden there for the ops-hub clone), also from Undo below.
+$isHubUiRepo = Test-IsHubUiRepo $repoCfg.name
+$script:HubUiAbsent = $ExpectString
+$hubFiles = @()
 $art = Join-Path $script:LoopHome "artifacts\$Issue"
 if (-not (Test-Path -LiteralPath $art)) { New-Item -ItemType Directory -Path $art | Out-Null }
 $state = [ordered]@{ issue = $Issue; repo = $repoCfg.name; mergeSha = $MergeSha; expectString = $ExpectString; startedUtc = [DateTime]::UtcNow.ToString('o'); serverDeployed = $false; status = 'started' }
@@ -87,7 +92,13 @@ try {
         $state.prevSignature = Get-FrontendSignature
         if ($frontFiles.Count -gt 0 -and -not $ExpectString) { throw 'the merge changes the front end: pass -ExpectString <string only the new build contains>' }
     }
-    Write-Log "merge $MergeSha changes $($mergeFiles.Count) file(s); front-end relevant: $($frontFiles.Count); server repo: $isServerRepo"
+    if ($isHubUiRepo) {
+        $hubFiles = @($mergeFiles | Where-Object { Test-IsHubUiShippedFile $_ })
+        if ($hubFiles.Count -gt 0 -and -not $ExpectString) { throw 'the merge changes the hub dashboard: pass -ExpectString <string only the new build contains>' }
+        $bad = @($mergeFiles | Where-Object { Test-RepoAllowedPath -RepoName $repoCfg.name -Path $_ })
+        if ($bad.Count) { throw "the merge changes files outside the hub dashboard scope: $($bad -join ', ')" }
+    }
+    Write-Log "merge $MergeSha changes $($mergeFiles.Count) file(s); front-end relevant: $($frontFiles.Count); hub dashboard: $($hubFiles.Count); server repo: $isServerRepo"
     if ($isServerRepo) {
         $plan = Get-ServerPlan -Repo $clone -Target $MergeSha -OwnCommitsFrom $parent
         $state.liveHeadBefore = $plan.LiveHead
@@ -130,6 +141,15 @@ if ($isFrontRepo) {
     $v = Test-FrontendLive -ExpectString $ExpectString -NotSignature $notSig -RepoForSmoke $clone -ShotPath (Join-Path $art 'live.png') -TimeoutSec 600
     if (-not $v.Ok) { Undo 'live front-end verification failed (string / chunks / render)' }
     $asset = $v.Asset
+}
+
+if ($isHubUiRepo) {
+    $hd = Invoke-HubUiDeploy -MergeSha $MergeSha -Issue $Issue -ExpectString $ExpectString
+    $state.hubUi = @{ tip = $hd.Tip; distSha = $hd.DistSha; why = $hd.Why }
+    if (-not $hd.Ok) { Undo "the hub dashboard deploy did not succeed: $($hd.Why)" }
+    $hv = Test-HubUiLive -Tip $hd.Tip -Wt $hd.Wt -ExpectString $(if ($hubFiles.Count) { $ExpectString } else { '' })
+    if ($hv) { Undo "hub dashboard verification failed: $hv" }
+    $asset = "hub@$($hd.Tip.Substring(0, 7))"
 }
 
 if ($state.serverDeployed) {

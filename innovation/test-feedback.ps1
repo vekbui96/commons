@@ -241,6 +241,30 @@ Check ((Test-Path (Join-Path $script:FbRoot 'processed\fbb_0000000000000005\batc
 $null = Update-FeedbackCloseouts -GetIssue { throw 'not called' }
 Check ((Get-FeedbackStatus -BatchId 'fbb_0000000000000005').reason -eq 'needs-ve') 'close-out leaves a needs-Ve batch alone'
 
+# ---- Ops items (2026-12-04): the hub-ui area (ops hub dashboard) is a buildable part, but only for Ops items ----
+$hubArea = "$(@($cfg.repos | Where-Object { $_.name -eq $cfg.hubUi.repo } | ForEach-Object { $_.area }) | Select-Object -First 1)"
+Check ($hubArea -eq 'hub-ui' -and (@($cfg.hubUi.apps) -join ',') -eq 'ops') "config: ops-hub is area hub-ui for app ops (got '$hubArea')"
+$po = [IO.File]::ReadAllText((Join-Path $tmp 'spool\processed\fbb_0000000000000005\batch.json')) | ConvertFrom-Json
+$po.items[1].area.app = 'ops'
+$pOps = [pscustomobject]@{ BatchId = 'fbb_0000000000000005'; Dir = ''; Batch = $po; Apps = @('ops', 'units'); SubmittedAt = "$($po.submittedAt)"; Attempts = 0 }
+$pdo = Join-Path $tmp 'home\work\plans\ops'; New-Item -ItemType Directory -Path $pdo -Force | Out-Null
+function Write-PlanO { param([string]$App, $Obj) [IO.File]::WriteAllText((Join-Path $pdo "$App.json"), ($Obj | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false)) }
+function New-PlanO { param([string]$App, [string]$Item, [int]$Order, [string[]]$Areas) return [ordered]@{ schema = 1; batchId = 'fbb_0000000000000005'; app = $App; title = "Tidy the $App layout"; summary = 'A layout fix.'; size = 'small'; component = 'tiles'; order = $Order; dependsOn = @()
+        parts = @([ordered]@{ id = 'P1'; text = 'Change the layout and test it.'; items = @($Item); areas = @($Areas) }) } }
+Write-PlanO 'ops' (New-PlanO 'ops' 'fbi_00000000000000a2' 1 @('hub-ui'))
+Write-PlanO 'units' (New-PlanO 'units' 'fbi_00000000000000a1' 2 @('front'))
+$ro = Get-FeedbackPlans -Pending $pOps -PlanDir $pdo -Shingles $sh
+$opsPlan = @($ro.Plans | Where-Object { $_.App -eq 'ops' })[0]
+Check (@($ro.Problems).Count -eq 0 -and $opsPlan -and ($opsPlan.Labels -contains 'area:hub-ui') -and ($opsPlan.Labels -contains 'app:ops') -and ($opsPlan.Labels -contains 'loop:commons') -and ($opsPlan.Labels -contains 'loop:proposal')) "an Ops item planned on hub-ui: labels loop:proposal, loop:commons, app:ops, area:hub-ui ($(@($ro.Problems) -join '; '); $(@($opsPlan.Labels) -join ','))"
+Check ($opsPlan.Body -match 'Repos: hub-ui') 'the Ops plan body names the hub-ui repo area'
+Write-PlanO 'units' (New-PlanO 'units' 'fbi_00000000000000a1' 2 @('hub-ui'))
+$ro = Get-FeedbackPlans -Pending $pOps -PlanDir $pdo -Shingles $sh
+Check (@($ro.Problems | Where-Object { $_ -match 'units.json: part 1 uses area hub-ui for an item that is not about ops' }).Count -eq 1) "hub-ui is refused for a non-Ops item ($(@($ro.Problems) -join '; '))"
+Write-PlanO 'units' (New-PlanO 'units' 'fbi_00000000000000a1' 2 @('front'))
+Write-PlanO 'ops' (New-PlanO 'ops' 'fbi_00000000000000a2' 1 @('front', 'hub-ui'))
+$ro = Get-FeedbackPlans -Pending $pOps -PlanDir $pdo -Shingles $sh
+Check (@($ro.Problems).Count -eq 0 -and (@($ro.Plans | Where-Object { $_.App -eq 'ops' })[0].Labels -contains 'area:front')) "an Ops item may also touch the Commons Ops tab (front + hub-ui) ($(@($ro.Problems) -join '; '))"
+
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fail) { Write-Host "TEST-FEEDBACK FAIL ($($script:fail) failed, $($script:pass) passed)"; exit 1 }
 Write-Host "TEST-FEEDBACK PASS ($($script:pass) checks)"
