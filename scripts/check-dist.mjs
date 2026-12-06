@@ -39,8 +39,15 @@ const privateApps = privateAppFolders(APPS).map((folder) => {
   const description = /\bdescription\s*:\s*"([^"]+)"/.exec(source)?.[1];
   // A one-word name ("Components") is an ordinary word in any bundle: search its description instead.
   const plainWord = name !== undefined && /^[A-Z][a-z]+$/.test(name);
-  const needles = [`apps/${folder}/`, `"${folder}"`, ...(name && !plainWord ? [name] : [])];
-  if (plainWord && description) needles.push(description);
+  // Likewise a one-word id ("plans"): as a quoted string it is any bundle's variable name
+  // in a sourcemap. Its folder path and description still find it.
+  const plainId = /^[a-z]+$/.test(folder);
+  const needles = [
+    `apps/${folder}/`,
+    ...(plainId ? [] : [`"${folder}"`]),
+    ...(name && !plainWord ? [name] : []),
+  ];
+  if ((plainWord || plainId) && description) needles.push(description);
   return { what: `app "${folder}"`, needles };
 });
 
@@ -81,6 +88,14 @@ const resumeTailorPrivate = [
   { what: 'resume tailor label ("Rewrite with AI")', needles: ["Rewrite with AI"] },
 ];
 
+// Consulting and Plans (private apps): already covered by their folders, but their
+// API prefixes are checked too, so a copy into shared code is caught. Both api.ts
+// files keep the prefix as a literal so it survives minification.
+const privateAppApis = [
+  { what: "consulting API path (/api/apps/consulting/)", needles: ["/api/apps/consulting/"] },
+  { what: "plans API path (/api/apps/plans/)", needles: ["/api/apps/plans/"] },
+];
+
 // The loops inbox (src/apps/loops-queue/Inbox.tsx): already covered by its private
 // app, but its labels are checked by name too so a copy into shared code is caught.
 const loopsInbox = [
@@ -117,6 +132,7 @@ const items = [
   ...nfcPrivate,
   ...resumeTailorPrivate,
   ...loopsInbox,
+  ...privateAppApis,
 ];
 if (items.length === 0) {
   console.log(`check-dist (${target}): no private apps or tabs in src/; nothing to check.`);
