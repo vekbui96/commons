@@ -642,6 +642,8 @@ try {
     if ($script:FeedbackMode) {
         try { $co = @(Update-FeedbackCloseouts -DryRun:$DryRun); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
         $script:FbPending = @(Get-PendingFeedbackBatches -DryRun:$DryRun)
+        # agent-only apps (consulting): batches the runner refused before any session; they wait on Ve (feedback.ps1)
+        foreach ($n in @($script:FbRefusedNotes)) { [void]$needsVeNotes.Add($n); [void]$runNotes.Add("Phase B: $n (refused, no session)") }
         if ($FeedbackSpool) { Write-Log "feedback: TEST spool $($script:FbRoot) (-FeedbackSpool; the real outbox is not read)" }
         Write-Log "feedback: $($script:FbPending.Count) batch(es) waiting for a plan$(if ($script:FbPending.Count) { ': ' + (@($script:FbPending | ForEach-Object { "$($_.BatchId) (apps $($_.Apps -join ','))" }) -join '; ') })"
     }
@@ -850,6 +852,7 @@ try {
             if ($built.Count -gt 0 -and -not $DryRun) {
                 try { $co = @(Update-FeedbackCloseouts); if ($co.Count) { Write-Log "feedback close-out: $($co -join ', ')" } } catch { Write-Log "feedback close-out: $_" 'WARN' }
                 $script:FbPending = @(Get-PendingFeedbackBatches)
+                foreach ($n in @($script:FbRefusedNotes)) { [void]$needsVeNotes.Add($n); [void]$runNotes.Add("Phase B: $n (refused, no session)") }
             }
             # the oldest batch that fits now: feedback needs one slot per target app; an app proposal needs one slot and
             # no other plan with parts (loop:spec) awaiting review (gate-rules.ps1 MayOpenSpec), so it waits alone

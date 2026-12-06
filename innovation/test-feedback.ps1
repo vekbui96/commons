@@ -339,6 +339,32 @@ $o3 = & powershell -NoProfile -ExecutionPolicy Bypass -File $rf -BatchId 'fbb_00
 Check ($LASTEXITCODE -ne 0 -and (Get-FeedbackStatus -BatchId 'fbb_0000000000000007').state -eq 'planned') 'retry refuses a planned batch'
 $ErrorActionPreference = $eap
 
+# ---- agent-only apps (consulting, 2026-12-05): refused by the runner before any session, visibly ----
+Check ($cfg.feedback.agentOnlyApps -contains 'consulting') 'consulting is an agent-only app in loop.config.json'
+function Set-BatchApps { param([string]$Dir, [string]$From, [string]$To)
+    $bj = Join-Path $Dir 'batch.json'; [IO.File]::WriteAllText($bj, ([IO.File]::ReadAllText($bj) -replace "`"app`":\s*`"$From`"", "`"app`": `"$To`""), (New-Object Text.UTF8Encoding $false)) }
+$dc = New-Batch -Id 'fbb_00000000000000c1' -Submitted '2026-12-05T01:00:00Z'
+Set-BatchApps $dc 'server-map' 'consulting'
+Check (Test-FeedbackBatch -Dir $dc).Ok 'a batch with a consulting item is still a valid batch (the refusal is a scope rule, not a format error)'
+$pdry = @(Get-PendingFeedbackBatches -DryRun)
+Check (@($pdry | Where-Object { $_.BatchId -eq 'fbb_00000000000000c1' }).Count -eq 0 -and $null -eq (Get-FeedbackStatus -BatchId 'fbb_00000000000000c1') -and (Test-Path (Join-Path $script:FbRoot 'outbox\fbb_00000000000000c1'))) 'dry run: a consulting batch is not pending and nothing is written'
+Check (@($script:FbRefusedNotes | Where-Object { $_ -match 'fbb_00000000000000c1' }).Count -eq 1) 'dry run still reports the refusal'
+$pc = @(Get-PendingFeedbackBatches)
+Check (@($pc | Where-Object { $_.BatchId -eq 'fbb_00000000000000c1' }).Count -eq 0) 'a batch with a consulting item is never handed to a session'
+$stc = Get-FeedbackStatus -BatchId 'fbb_00000000000000c1'
+Check ($stc -and $stc.state -eq 'rejected' -and $stc.reason -eq 'needs-ve' -and "$($stc.note)" -match '^needs Ve: app consulting is not handled by the Commons loop' -and "$($stc.note)" -match 'resubmit the other 1 item') "consulting batch: rejected + needs-ve + a note naming the app and the other items ($($stc.note))"
+Check ((Test-Path (Join-Path $script:FbRoot 'processed\fbb_00000000000000c1\batch.json')) -and -not (Test-Path (Get-FbCopyDir 'fbb_00000000000000c1'))) 'the refused batch moves to processed\ and is never copied for a session'
+Check (@($script:FbRefusedNotes | Where-Object { $_ -match '^feedback batch fbb_00000000000000c1: needs Ve: app consulting' }).Count -eq 1) 'the refusal is returned for the run needsVe line'
+Check ("$($stc.note)" -notmatch 'server map legend') 'the note carries no feedback text'
+$dc2 = New-Batch -Id 'fbb_00000000000000c2' -Submitted '2026-12-05T01:10:00Z'
+Set-BatchApps $dc2 'server-map' 'consulting'; Set-BatchApps $dc2 'units' 'consulting'
+$null = @(Get-PendingFeedbackBatches)
+$stc2 = Get-FeedbackStatus -BatchId 'fbb_00000000000000c2'
+Check ($stc2 -and $stc2.reason -eq 'needs-ve' -and "$($stc2.note)" -match '\(2 item\(s\)\)$') "an all-consulting batch: refused, no resubmit hint ($($stc2.note))"
+$null = @(Get-PendingFeedbackBatches)
+Check (@($script:FbRefusedNotes).Count -eq 0) 'a refused batch is reported once, not on every run'
+Check ((ConvertTo-AppSlug -Name 'Consulting' -BatchId 'fbb_00000000000000c3') -ne 'consulting') 'an app proposal never gets the id consulting'
+
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fail) { Write-Host "TEST-FEEDBACK FAIL ($($script:fail) failed, $($script:pass) passed)"; exit 1 }
 Write-Host "TEST-FEEDBACK PASS ($($script:pass) checks)"
