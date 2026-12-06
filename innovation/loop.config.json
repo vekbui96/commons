@@ -24,6 +24,10 @@
     "maxPngBytes": 4194304,
     "appLabelPrefix": "app:",
     "moveProcessed": true,
+    "agentOnlyApps": [
+      "consulting"
+    ],
+    "agentOnlyNote": "agentOnlyApps: apps the loop never plans or builds (client data, plans/2026-12-05-consulting). A batch with an item for one is refused before any session reads it: status rejected + reason needs-ve (Needs you in Ops); their feedback goes to the Commons agents directly.",
     "contract": "commons-api d235590 src/apps/feedback/files.ts (spool outbox/status/processed)"
   },
   "repos": [
@@ -165,7 +169,7 @@
     "^src/profiles/",
     "^src/core/(security|tailscale|db|apps|github)\\.ts$",
     "^src/(config|server|index)\\.ts$",
-    "^src/apps/(loops|feedback|nfc-controls|profiles)/",
+    "^src/apps/(loops|feedback|nfc-controls|profiles|consulting)/",
     "^vendor/",
     "^runner/",
     "^test/(security|app-boundaries)[^/]*$",
@@ -187,6 +191,8 @@
     "src\\core\\security.ts",
     "src\\apps\\feedback\\routes.ts",
     "src\\apps\\loops-queue\\App.tsx",
+    "src\\apps\\consulting\\App.tsx",
+    "src\\apps\\consulting\\routes.ts",
     "runner\\run-job.ps1",
     "action-server\\server.mjs",
     "dashboard\\src\\api.ts",

@@ -101,6 +101,9 @@ Every part builds a PRIVATE app; a public proposal's last part, "Make public", n
      input, its approval paths or Ops.
    - **NFC controls** (`src/apps/nfc-controls/`; the nfc-controls and commons-public repos are never touched):
      the public gateway hand-off.
+   - **Consulting** (`src/apps/consulting/` in commons and commons-api): a consulting business's client data.
+     The loop never plans, builds or reads data for it; the runner refuses any feedback batch with an item for
+     it before a session starts (feedback.ps1, `feedback.agentOnlyApps`), and its feedback goes to the agents.
    - **The ops hub's oversight machinery** (everything in ops-hub outside `dashboard/src` and `dashboard/test`:
      `scripts/`, `action-server/`, `registry/`, `state/`, `tests/`, `memory/`, `docs/`, `innovation/`, `AUTONOMY.json`,
      the queue, auto-approve, health and budget logic) and the dashboard's own plumbing (`dashboard/src/api.ts`,

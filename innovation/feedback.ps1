@@ -31,6 +31,12 @@ $script:FbAppRx = '^[a-z0-9][a-z0-9-]{0,39}$'
 $script:FbStates = @('picked-up', 'planned', 'done', 'rejected', 'failed')
 $script:FbMaxPlanAttempts = 2
 $script:FbShingle = 6   # this many consecutive words of a note may never appear in an issue or an added code line
+# Apps the loop never plans or builds (loop.config.json feedback.agentOnlyApps; consulting = client data). A batch
+# with an item for one is refused by the RUNNER before any session reads it (Get-PendingFeedbackBatches): status
+# rejected + reason needs-ve with a note (Needs you in Ops), moved to processed\, and a run needsVe line. Their
+# feedback goes to the Commons agents directly. Their folders are protectedPaths too.
+$script:FbAgentOnlyApps = @(@(Get-Cfg 'feedback.agentOnlyApps' @()) | Where-Object { "$_" } | ForEach-Object { "$_".ToLowerInvariant() })
+$script:FbRefusedNotes = @()   # set by Get-PendingFeedbackBatches: one line per batch refused this call (run-loop adds them to needsVe)
 
 $script:FbVisibilities = @('private', 'public')
 $script:FbAudiences = @('me', 'recruiters', 'anyone')
@@ -159,6 +165,7 @@ function Test-FeedbackBatch {
 function Get-PendingFeedbackBatches {
     param([switch]$DryRun)
     $out = @()
+    $script:FbRefusedNotes = @()
     $ob = Get-FbDir outbox
     if (-not $script:FbRoot -or -not (Test-FbPlainDir $ob)) { return @() }
     foreach ($d in @(Get-ChildItem -LiteralPath $ob -Directory -Force | Where-Object { -not $_.Name.StartsWith('.') })) {
@@ -173,6 +180,21 @@ function Get-PendingFeedbackBatches {
         }
         $v = Test-FeedbackBatch -Dir $d.FullName
         if (-not $v.Ok) { Write-Log "feedback $($d.Name): skipped ($($v.Why))" 'WARN'; continue }
+        # an item for an agent-only app (consulting): refuse the whole batch here, before any copy or session
+        $allApps = @($v.Batch.items | Where-Object { $_ -and $null -ne $_.area } | ForEach-Object { "$($_.area.app)".ToLowerInvariant() })
+        $blocked = @($allApps | Where-Object { $script:FbAgentOnlyApps -contains $_ } | Sort-Object -Unique)
+        if ($blocked.Count) {
+            $nBlocked = @($allApps | Where-Object { $blocked -contains $_ }).Count
+            $nOther = @($v.Batch.items | Where-Object { $_ }).Count - $nBlocked
+            $note = "needs Ve: app $($blocked -join ', ') is not handled by the Commons loop (client data); send that feedback to the Commons agents ($nBlocked item(s)$(if ($nOther -gt 0) { "; resubmit the other $nOther item(s) without it" }))"
+            Write-Log "feedback $($d.Name): refused, $note" 'WARN'
+            if (-not $DryRun) {
+                try { $null = Complete-FeedbackNeedsVe -Pending ([pscustomobject]@{ BatchId = $d.Name; Dir = $d.FullName }) -Note $note }
+                catch { Write-Log "feedback $($d.Name): could not mark refused: $_" 'ERROR' }
+            }
+            $script:FbRefusedNotes += "feedback batch $($d.Name): $note"
+            continue
+        }
         # an app proposal targets no existing app (its sketches have no area): it needs ONE slot, for its plan
         $isP = ($v.Kind -eq 'app-proposal')
         $apps = $(if ($isP) { @() } else { @($v.Batch.items | ForEach-Object { "$($_.area.app)" } | Sort-Object -Unique) })
@@ -609,8 +631,8 @@ function Complete-FeedbackPlanning {
 # batch gets status rejected + reason needs-ve (the inbox shows it as handled by the loop, not planned) and moves
 # to processed\ like a planned one. A normal outcome, not a failure: returns the run note.
 function Complete-FeedbackNeedsVe {
-    param($Pending, [string[]]$Apps = @(), [int]$Items = 0)
-    $what = "needs Ve: $Items item(s) outside the Commons loop$(if (@($Apps).Count) { ' (' + (@($Apps) -join ', ') + ')' })"
+    param($Pending, [string[]]$Apps = @(), [int]$Items = 0, [string]$Note = '')
+    $what = $(if ($Note) { $Note } else { "needs Ve: $Items item(s) outside the Commons loop$(if (@($Apps).Count) { ' (' + (@($Apps) -join ', ') + ')' })" })
     Set-FeedbackStatus -BatchId $Pending.BatchId -State 'rejected' -Reason 'needs-ve' -Note $what
     if (Get-Cfg 'feedback.moveProcessed' $true) {
         $pd = Get-FbDir processed
@@ -731,7 +753,7 @@ $script:NewAppLabel = 'kind:new-app'
 $script:MakePublicLabel = 'kind:make-public'
 $script:NewAppIdRx = '^[a-z0-9]+(?:-[a-z0-9]+)*$'   # commons-api src/core/apps.ts ID_PATTERN (kebab-case)
 $script:NewAppReserved = @('feedback', 'loops', 'loops-queue', 'private-check', 'profiles', 'nfc-controls', 'ops', 'api', 'apps', 'app', 'tab', 't',
-    'home', 'admin', 'settings', 'commons', 'new', 'spec', 'embed', 'assets', 'public', 'private', 'session', 'health')
+    'home', 'admin', 'settings', 'commons', 'new', 'spec', 'embed', 'assets', 'public', 'private', 'session', 'health') + @($script:FbAgentOnlyApps)   # agent-only apps (consulting) are never a new-app id either
 $script:NewAppAreas = @('front', 'api')
 
 # A kebab-case app id from the proposal's name (ASCII letters and digits only, at most 40 characters).
