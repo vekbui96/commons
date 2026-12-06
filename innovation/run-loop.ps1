@@ -93,6 +93,7 @@ param(
 . "$PSScriptRoot\lib.ps1"
 . "$PSScriptRoot\gate-rules.ps1"  # slots, specs, retry rule, precheck, session planning (pure functions)
 . "$PSScriptRoot\lessons.ps1"       # innovation/LESSONS.md: lessons from past failures (build headers, LOOP-LESSON -> PR)
+. "$PSScriptRoot\loop-controls.ps1" # Ve's Ops loop controls (on/off, automatic daily cap; kit)
 # PROJECT (commons): Phase B plans Ve's Live feedback batches instead of proposing ideas (feedback.ps1). With a
 # feedback block in loop.config.json there is no free brainstorming: no batch waiting = no Phase B session.
 . "$PSScriptRoot\feedback.ps1"
@@ -112,6 +113,23 @@ $RunStart = Get-Date
 $RunId = $RunStart.ToString('yyyyMMdd-HHmmss')
 $Deadline = $RunStart.AddMinutes($TimeoutMinutes)
 Initialize-LoopDirs
+# ---- Ve's loop controls from Ops (D:\hub\state\loop-controls.json; kit loop-controls.ps1, Ve 2026-12-06) ----------
+# Off = no automatic start (the approval watcher's approvals and feedback batches, the hub's dispatcher; this loop has
+# no daily schedule); capPerDay N = at most N automatic starts a day (the hub's attribution rule). A manual run goes
+# ahead with a warning; selftests and dry runs are not affected. Checked before this run writes its run log and before
+# any feedback batch is picked up, so a refused start is not counted as a run and leaves every batch where it was.
+$LoopControlsFile = 'D:\hub\state\loop-controls.json'
+$lcx = $null
+try {
+    $lcx = Get-LoopControlsContext -LoopName 'commons' -RunId $RunId -LogsDir (Join-Path $script:LoopHome 'logs') -TaskName "$(Get-Cfg 'tasks.loop' 'innovation-loop-commons')" -ControlsFile $LoopControlsFile
+    $lcExempt = @(@{ k = $SelfTest; w = 'selftest' }, @{ k = $DryRun; w = 'dry run' } | Where-Object { $_.k } | ForEach-Object { $_.w }) -join ', '
+    $LoopControls = Get-LoopControlsDecision -Controls $lcx.Controls -Automatic $lcx.Automatic -AutoStartsToday $lcx.AutoStartsToday -Exempt:([bool]$lcExempt) -ExemptWhy $lcExempt -StartedBy "$($lcx.Attribution.By)"
+} catch { $LoopControls = [pscustomobject]@{ Refuse = $false; Warn = "loop controls could not be checked ($($_.Exception.Message)): defaults in use (on, no Ops cap)"; Reason = 'check failed'; Line = 'loop controls: check failed, defaults in use' } }
+if ($LoopControls.Refuse) {
+    Write-Output (Write-LoopControlsSkip -LoopHome $script:LoopHome -RunId $RunId -Decision $LoopControls -Context $lcx)
+    Write-Output "LOOP-RESULT PAUSED $($LoopControls.Reason)"
+    exit 0
+}
 $script:LogFile = Join-Path $script:LoopHome "logs\run-$RunId.log"
 $mode = 'FULL'; if ($ProposeOnly) { $mode = 'PROPOSE_ONLY' }
 $title = "$(Get-Cfg 'title' $script:Project)"
@@ -128,6 +146,9 @@ foreach ($k in 'build', 'propose', 'review') { if ($MaxTurns -gt 0) { $Cfg[$k].m
 $cfgLine = @('build', 'propose' | ForEach-Object { $c = $Cfg[$_]; $m = "$($c.model)"; if ($_ -eq 'build') { $m += " (small: $($c.smallModel) for $(@($c.smallLabels) -join '/'))" }; "$_=$m turns=$($c.maxTurns) timeout=$($c.timeoutMinutes)m" }) -join '; '
 Write-Log "$title innovation loop run $RunId mode=$mode dryRun=$DryRun maxBuilds=$MaxBuilds scripts=$ScriptsDir"
 Write-Log "sessions: $cfgLine$(if ($Model) { "; -Model $Model overrides all" })"
+Write-Log $LoopControls.Line
+if ($lcx -and $lcx.Controls.Warning) { Write-Log "loop controls: $($lcx.Controls.Warning)" 'WARN' }
+if ($LoopControls.Warn) { Write-Log "loop controls: $($LoopControls.Warn)" 'WARN' }
 
 if ($SelfTest) {
     Write-Log "selftest: elevated=$(Test-IsElevated) (run this from a NORMAL PowerShell to prove the non-elevated trigger)"
@@ -607,6 +628,8 @@ $sessions = New-Object System.Collections.ArrayList
 $problems = New-Object System.Collections.ArrayList
 $needsVeNotes = New-Object System.Collections.ArrayList   # PROJECT (commons): normal outcomes that wait on Ve (rundata needsVe)
 $runNotes = New-Object System.Collections.ArrayList
+if ($lcx -and $lcx.Controls.Warning) { [void]$runNotes.Add("LOOP CONTROLS: $($lcx.Controls.Warning)") }
+if ($LoopControls.Warn) { [void]$runNotes.Add("LOOP CONTROLS: $($LoopControls.Warn)") }
 $serverDeploy = 'none (this project has no server target)'; $serverWhy = ''
 $focus = ''
 try {
@@ -664,6 +687,7 @@ try {
                 "- Phase B: $(if (-not $pbOk) { "the $pbKind model is not allowed by the $($budget.Reason)" } else { "no free proposal slot ($(@($queue.slots.awaitingReview).Count) proposals awaiting review, cap $($queue.slots.cap); approved and failed proposals do not count)" }).")
         }
         if ($waitLine) { $sumLines += "- $waitLine" }
+        foreach ($r in @($runNotes | Where-Object { "$_" -like 'LOOP CONTROLS:*' })) { $sumLines += "- $r" }
         $resLine = 'LOOP-RESULT: NOTHING-TO-DO'
         if ($pre.Hold) { $resLine += ' plan budget hold (no claude session)' }
         elseif ($deferred.Count -gt 0 -or -not $pbOk) { $resLine += " plan budget $($budget.Verdict) (Opus sessions deferred)" }
