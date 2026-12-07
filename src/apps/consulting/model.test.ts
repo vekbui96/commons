@@ -72,7 +72,7 @@ describe("consulting model", () => {
   });
 
   it("words API errors plainly", () => {
-    expect(errorText(new ApiError(409, "deal_not_active", "/x"))).toMatch(/Active or Done/);
+    expect(errorText(new ApiError(409, "deal_not_active", "/x"))).toMatch(/deal is Active./);
     expect(errorText(new ApiError(400, "invalid_field", "/x", { field: "lostReason" }))).toBe(
       "Check the lost reason.",
     );

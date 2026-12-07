@@ -164,7 +164,7 @@ export function DealPage({ api, id, today, onBack, onOpenClient, say }: DealPage
     );
 
   const { deal, history, notes, engagements } = data.data;
-  const canEngage = deal.stage === "active" || deal.stage === "done";
+  const canEngage = deal.stage === "active";
 
   return (
     <div className="cs-page">
@@ -181,7 +181,12 @@ export function DealPage({ api, id, today, onBack, onOpenClient, say }: DealPage
           </p>
         </div>
         <div className="cs-actions">
-          <StageSelect stage={deal.stage} disabled={busyId === deal.id} onMove={(s) => move(deal, s)} />
+          <StageSelect
+            stage={deal.stage}
+            nextStages={deal.nextStages}
+            disabled={busyId === deal.id}
+            onMove={(s) => move(deal, s)}
+          />
           <Button variant="secondary" onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
             Edit
           </Button>

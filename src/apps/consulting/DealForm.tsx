@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Field, Input, Select } from "@/ui";
 import { parseMoney, STAGE_LABEL } from "./model";
-import { OPEN_STAGES, type Client, type DealInput, type OpenStage } from "./types";
+import { CREATE_STAGES, type Client, type CreateStage, type DealInput } from "./types";
 
 export interface DealFormProps {
   clients: Pick<Client, "id" | "name">[];
@@ -17,7 +17,7 @@ export function DealForm({ clients, clientId, onSave, onCancel }: DealFormProps)
   const [client, setClient] = useState(clientId ?? clients[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [value, setValue] = useState("");
-  const [stage, setStage] = useState<OpenStage>("lead");
+  const [stage, setStage] = useState<CreateStage>("lead");
   const [nextStep, setNextStep] = useState("");
   const [nextDate, setNextDate] = useState("");
   const [saving, setSaving] = useState(false);
@@ -75,8 +75,8 @@ export function DealForm({ clients, clientId, onSave, onCancel }: DealFormProps)
           <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
         <Field label="Stage" className="cs-form__narrow">
-          <Select value={stage} onChange={(e) => setStage(e.target.value as OpenStage)}>
-            {OPEN_STAGES.map((s) => (
+          <Select value={stage} onChange={(e) => setStage(e.target.value as CreateStage)}>
+            {CREATE_STAGES.map((s) => (
               <option key={s} value={s}>
                 {STAGE_LABEL[s]}
               </option>

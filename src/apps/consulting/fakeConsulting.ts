@@ -23,7 +23,16 @@ export const FAKE_PREFIX = "/api/apps/consulting/";
 const OPEN: Stage[] = ["lead", "talking", "proposal_sent", "active"];
 const ALL: Stage[] = [...OPEN, "done", "lost"];
 const REASONS: LostReason[] = ["price", "timing", "no_reply", "not_a_fit", "other"];
-const KINDS: NoteKind[] = ["call", "email", "meeting", "decision", "note"];
+const KINDS: NoteKind[] = ["call", "email", "decision", "other"];
+/** Allowed stage moves (consulting-contract.md, "Pipeline rules"). */
+const MOVES: Record<Stage, Stage[]> = {
+  lead: ["talking", "proposal_sent", "active", "lost"],
+  talking: ["lead", "proposal_sent", "active", "lost"],
+  proposal_sent: ["talking", "active", "lost"],
+  active: ["done", "lost"],
+  done: ["active"],
+  lost: ["lead", "talking"],
+};
 
 export interface Reply {
   status: number;
@@ -76,6 +85,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
 
   function dealFlags(d: Deal) {
     d.open = OPEN.includes(d.stage);
+    d.nextStages = [...MOVES[d.stage]];
     d.needsNextStep = d.open && (d.nextStep === null || d.nextDate === null);
   }
 
@@ -139,6 +149,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
       title: input.title,
       stage,
       open: true,
+      nextStages: [],
       valueCents: input.valueCents ?? null,
       lostReason: input.lostReason ?? null,
       lostNote: null,
@@ -209,7 +220,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
       id: nextId("nt"),
       clientId: input.clientId,
       dealId: input.dealId ?? null,
-      kind: input.kind ?? "note",
+      kind: input.kind ?? "other",
       body: input.body,
       at: input.at ?? now(),
       createdAt: now(),
@@ -506,7 +517,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
         if (!str(b.title, 200)) return err(400, "invalid_field", "title");
         if (b.valueCents !== undefined && b.valueCents !== null && !isCents(b.valueCents))
           return err(400, "invalid_field", "valueCents");
-        if (b.stage !== undefined && !OPEN.includes(b.stage as Stage))
+        if (b.stage !== undefined && (!OPEN.includes(b.stage as Stage) || b.stage === "active"))
           return err(400, "invalid_field", "stage");
         if (!optStr(b.nextStep, 300)) return err(400, "invalid_field", "nextStep");
         if (b.nextDate !== undefined && b.nextDate !== null && !isDate(b.nextDate))
@@ -526,6 +537,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
         const stage = b.stage as Stage;
         if (!ALL.includes(stage)) return err(400, "invalid_field", "stage");
         if (stage === d.stage) return err(409, "same_stage");
+        if (!MOVES[d.stage].includes(stage)) return err(409, "invalid_transition");
         if (stage === "lost" && !REASONS.includes(b.lostReason as LostReason))
           return err(400, "invalid_field", "lostReason");
         if (!optStr(b.lostNote, 2000)) return err(400, "invalid_field", "lostNote");
@@ -588,7 +600,7 @@ export function createFakeConsulting({ today = "2026-12-05" }: { today?: string 
       if (!id && method === "POST") {
         const d = typeof b.dealId === "string" ? deals.get(b.dealId) : undefined;
         if (!d) return err(400, "invalid_field", "dealId");
-        if (d.stage !== "active" && d.stage !== "done") return err(409, "deal_not_active");
+        if (d.stage !== "active") return err(409, "deal_not_active");
         if (b.billing !== "hourly" && b.billing !== "fixed") return err(400, "invalid_field", "billing");
         if (b.billing === "hourly" && (!isCents(b.rateCents) || b.totalCents !== undefined))
           return err(400, "invalid_field", "rateCents");

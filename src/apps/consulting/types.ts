@@ -9,11 +9,14 @@ export const CLOSED_STAGES = ["done", "lost"] as const;
 export const STAGES = [...OPEN_STAGES, ...CLOSED_STAGES] as const;
 export type Stage = (typeof STAGES)[number];
 export type OpenStage = (typeof OPEN_STAGES)[number];
+/** A new deal may start in these (never directly in `active`; consulting-contract.md). */
+export const CREATE_STAGES = ["lead", "talking", "proposal_sent"] as const;
+export type CreateStage = (typeof CREATE_STAGES)[number];
 
 export const LOST_REASONS = ["price", "timing", "no_reply", "not_a_fit", "other"] as const;
 export type LostReason = (typeof LOST_REASONS)[number];
 
-export const NOTE_KINDS = ["call", "email", "meeting", "decision", "note"] as const;
+export const NOTE_KINDS = ["call", "email", "decision", "other"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
 export type Billing = "hourly" | "fixed";
@@ -38,6 +41,8 @@ export interface Deal {
   title: string;
   stage: Stage;
   open: boolean;
+  /** Allowed targets for POST /deals/:id/stage (the server's table). */
+  nextStages: Stage[];
   valueCents: number | null;
   lostReason: LostReason | null;
   lostNote: string | null;
@@ -156,7 +161,7 @@ export interface DealInput {
   clientId: string;
   title: string;
   valueCents?: number | null;
-  stage?: OpenStage;
+  stage?: CreateStage;
   nextStep?: string | null;
   nextDate?: string | null;
 }

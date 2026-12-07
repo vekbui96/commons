@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { resetReachability, resetSession } from "@/api/client";
 import { Consulting } from "./App";
 import { makeApi } from "./api";
+import { DealForm } from "./DealForm";
 import { createFakeConsulting, fakeFetch, type FakeConsulting } from "./fakeConsulting";
 
 const TODAY = "2026-12-05";
@@ -179,6 +180,41 @@ describe("consulting", () => {
     );
   });
 
+  it("offers only the server's allowed stage moves, and notes default to kind other", async () => {
+    const pottery = [...fake.clients.values()][0]!;
+    const { user } = setup(`/apps/consulting?client=${pottery.id}`);
+    expect(await screen.findByRole("heading", { name: pottery.name, level: 2 })).toBeInTheDocument();
+    const kind = screen.getByLabelText("Kind");
+    expect(kind).toHaveValue("other");
+    expect([...kind.querySelectorAll("option")].map((o) => o.value)).toEqual([
+      "call",
+      "email",
+      "decision",
+      "other",
+    ]);
+    await user.type(screen.getByLabelText("What happened"), "Quick check-in");
+    await user.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() =>
+      expect(writes()).toContainEqual({
+        what: "POST notes",
+        body: { clientId: pottery.id, kind: "other", body: "Quick check-in" },
+      }),
+    );
+  });
+
+  it("the stage picker lists only nextStages; new deals never start in Active", async () => {
+    setup();
+    const select = await screen.findByLabelText("Stage of Booking system");
+    const values = [...select.querySelectorAll("option")].map((o) => o.value);
+    expect(values).toEqual(["proposal_sent", "talking", "active", "lost"]);
+    cleanup();
+    render(
+      <DealForm clients={[{ id: "c001-sample", name: "Sample" }]} onSave={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const stages = [...screen.getByLabelText("Stage").querySelectorAll("option")].map((o) => o.value);
+    expect(stages).toEqual(["lead", "talking", "proposal_sent"]);
+  });
+
   it("engagements only on an active or done deal; a 409 deal_not_active is explained", async () => {
     const { user } = setup(`/apps/consulting?deal=${dealId("Booking system")}`);
     expect(await screen.findByText(/start once the deal is Active/)).toBeInTheDocument();
@@ -190,6 +226,6 @@ describe("consulting", () => {
     fake.deals.get(dealId("Booking system"))!.stage = "talking";
     await user.type(screen.getByLabelText("Rate per hour (USD)"), "100");
     await user.click(screen.getByRole("button", { name: "Start engagement" }));
-    expect(await screen.findByText(/Engagements start once the deal is Active or Done/)).toBeInTheDocument();
+    expect(await screen.findByText(/Engagements start once the deal is Active./)).toBeInTheDocument();
   });
 });

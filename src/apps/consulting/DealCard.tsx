@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Card, Select } from "@/ui";
 import { dueState, LOST_LABEL, money, shortDate, STAGE_LABEL } from "./model";
-import { STAGES, type Deal, type Stage } from "./types";
+import type { Deal, Stage } from "./types";
 
 /** An open deal's next step and date, flagged when overdue, due today or missing. Always a word, never colour alone. */
 export function NextStepLine({ deal, today }: { deal: Deal; today: string }) {
@@ -27,13 +27,15 @@ export function NextStepLine({ deal, today }: { deal: Deal; today: string }) {
 
 export interface StageSelectProps {
   stage: Stage;
+  /** The moves the server allows from `stage` (deal.nextStages). */
+  nextStages: Stage[];
   onMove: (stage: Stage) => void;
   label?: string;
   disabled?: boolean;
 }
 
-/** "Move to" for a deal: every other stage (Ve can correct a mistake). Lost asks for a reason first. */
-export function StageSelect({ stage, onMove, label = "Stage", disabled }: StageSelectProps) {
+/** "Move to" for a deal: only the moves the server allows (nextStages). Lost asks for a reason first. */
+export function StageSelect({ stage, nextStages, onMove, label = "Stage", disabled }: StageSelectProps) {
   const id = useId();
   return (
     <span className="cs-stage-select">
@@ -49,11 +51,14 @@ export function StageSelect({ stage, onMove, label = "Stage", disabled }: StageS
           if (next !== stage) onMove(next);
         }}
       >
-        {STAGES.map((s) => (
-          <option key={s} value={s}>
-            {s === stage ? STAGE_LABEL[s] : `Move to ${STAGE_LABEL[s]}`}
-          </option>
-        ))}
+        <option value={stage}>{STAGE_LABEL[stage]}</option>
+        {nextStages
+          .filter((s) => s !== stage)
+          .map((s) => (
+            <option key={s} value={s}>
+              {`Move to ${STAGE_LABEL[s]}`}
+            </option>
+          ))}
       </Select>
     </span>
   );
@@ -86,6 +91,7 @@ export function DealCard({ deal, today, onOpen, onMove, busy }: DealCardProps) {
       <NextStepLine deal={deal} today={today} />
       <StageSelect
         stage={deal.stage}
+        nextStages={deal.nextStages}
         disabled={busy}
         label={`Stage of ${deal.title}`}
         onMove={(s) => onMove(deal, s)}

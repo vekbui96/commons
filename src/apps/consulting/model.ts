@@ -22,9 +22,8 @@ export const LOST_LABEL: Record<LostReason, string> = {
 export const NOTE_LABEL: Record<NoteKind, string> = {
   call: "Call",
   email: "Email",
-  meeting: "Meeting",
   decision: "Decision",
-  note: "Note",
+  other: "Other",
 };
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -123,7 +122,9 @@ export function errorText(err: unknown): string {
     const field = typeof err.body.field === "string" ? err.body.field : null;
     switch (err.code) {
       case "deal_not_active":
-        return "Engagements start once the deal is Active or Done. Move the deal first.";
+        return "Engagements start once the deal is Active. Move the deal first.";
+      case "invalid_transition":
+        return "That stage move isn't allowed from here.";
       case "same_stage":
         return "The deal is already in that stage.";
       case "duplicate_number":

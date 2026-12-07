@@ -12,9 +12,9 @@ export interface NotesTimelineProps {
   onDelete?: (note: Note) => void;
 }
 
-/** A client's (or deal's) notes, newest first: calls, emails, meetings, decisions, notes. */
+/** A client's (or deal's) notes, newest first: calls, emails, decisions, other. */
 export function NotesTimeline({ notes, dealTitles = {}, onAdd, onDelete }: NotesTimelineProps) {
-  const [kind, setKind] = useState<NoteKind>("note");
+  const [kind, setKind] = useState<NoteKind>("other");
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
   const kindId = useId();
