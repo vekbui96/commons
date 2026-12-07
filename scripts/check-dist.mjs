@@ -79,6 +79,17 @@ const nfcPrivate = [
   { what: "NFC private API path (/api/apps/nfc-controls)", needles: ["/api/apps/nfc-controls"] },
 ];
 
+// The Consulting tab (src/shell/consulting/, docs/consulting-desk-contract.md) mounts
+// the private <consulting-desk> from paths on the private origin. Private build only.
+const consultingDesk = [
+  {
+    what: "Consulting panel (shell/consulting/ConsultingPanel)",
+    needles: ["shell/consulting/ConsultingPanel"],
+  },
+  { what: "consulting desk loader path (/consulting/embed/)", needles: ["/consulting/embed/"] },
+  { what: "Consulting badge poller (shell/consulting/background)", needles: ["shell/consulting/background"] },
+];
+
 // Resume tailor's saved-jobs screens (src/apps/resume-tailor/private-ai/): a
 // private-only folder inside a public app, loaded only when COMMONS_TARGET is
 // private. Its module path, its API prefix and its main label stay out of Pages.
@@ -88,9 +99,9 @@ const resumeTailorPrivate = [
   { what: 'resume tailor label ("Rewrite with AI")', needles: ["Rewrite with AI"] },
 ];
 
-// Consulting and Plans (private apps): already covered by their folders, but their
-// API prefixes are checked too, so a copy into shared code is caught. Both api.ts
-// files keep the prefix as a literal so it survives minification.
+// Consulting (its tab's config.ts) and Plans (its app's api.ts): their API prefixes
+// are checked too, so a copy into shared code is caught. Both keep the prefix as a
+// literal so it survives minification.
 const privateAppApis = [
   { what: "consulting API path (/api/apps/consulting/)", needles: ["/api/apps/consulting/"] },
   { what: "plans API path (/api/apps/plans/)", needles: ["/api/apps/plans/"] },
@@ -130,6 +141,7 @@ const items = [
   ...privateTabs,
   ...opsHub,
   ...nfcPrivate,
+  ...consultingDesk,
   ...resumeTailorPrivate,
   ...loopsInbox,
   ...privateAppApis,

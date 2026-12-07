@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * Consulting (client data) and Plans (the real plans and system map) are private
- * apps: the public build must never contain them. This proves the three layers:
+ * Plans (the real plans and system map) is a private app: the public build must
+ * never contain it. (Consulting is a private tab now: build/consulting-tab.test.ts.) This proves the three layers:
  * the manifests say "private" as a plain literal, the build's registry swap
  * excludes their folders, and check-dist fails a public dist that has any trace.
  */
@@ -15,7 +15,7 @@ import { excludePrivateApps, EXCLUDE_PLACEHOLDER, privateAppFolders } from "./ta
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const APPS = join(ROOT, "src", "apps");
-const APP_IDS = ["consulting", "plans"] as const;
+const APP_IDS = ["plans"] as const;
 
 function checkPublic(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "commons-dist-"));

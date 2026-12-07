@@ -31,6 +31,8 @@ export const LIBRARY_REFS: readonly LibraryRef[] = [
   },
   { id: "cardlens", title: "CardLens", app: "cardlens", source: { dir: "cardlens" } },
   { id: "nfc-controls", title: "NFC controls", app: "nfc-controls", source: { dir: "nfc-controls" } },
+  // The consulting desk (private repo vekbui96/consulting): made-up "(sample)" clients only.
+  { id: "consulting", title: "Consulting", app: "consulting", source: { dir: "consulting" } },
   // The shared design system (vekbui96/design-system): every ui-* component in every theme.
   { id: "design-system", title: "Design system", app: "design-system", source: { dir: "design-system" } },
 ];

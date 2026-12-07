@@ -21,6 +21,7 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - `README.md`: architecture, style system, adding an app, local dev.
 - `docs/api-contract.md`: the contract with the API (identical in both repos).
 - `docs/ops-hub-contract.md`: the contract with the ops hub micro-frontend (Ops tab; identical in `D:\hub`).
+- `docs/consulting-desk-contract.md`: the Consulting tab (private, `src/shell/consulting/`) and the `<consulting-desk>` micro-frontend (identical in `vekbui96/consulting`, a private repo; the API contract lives there and in commons-api, never here). The innovation loop never touches it.
 - `docs/nfc-controls-contract.md`: NFC controls (public tag runner route, private editor tab; identical in nfc-controls, commons-api, commons-public).
 - `src/apps/<id>/CLAUDE.md`: one per internal app (what it does, files, its rules,
   how to test it). Read the one for the app you are changing.

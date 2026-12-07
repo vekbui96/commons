@@ -54,8 +54,15 @@ const secretApp: RegisteredApp = {
 };
 
 describe("tab registry", () => {
-  it("discovers the Public, Private, Ops, Profiles and NFC controls tabs", () => {
-    expect(tabRegistry.map((t) => t.tab.id).sort()).toEqual(["nfc", "ops", "private", "profiles", "public"]);
+  it("discovers the Public, Private, Ops, Consulting, Profiles and NFC controls tabs", () => {
+    expect(tabRegistry.map((t) => t.tab.id).sort()).toEqual([
+      "consulting",
+      "nfc",
+      "ops",
+      "private",
+      "profiles",
+      "public",
+    ]);
   });
 
   it.each(tabRegistry.map((t) => [t.file, t] as const))("tabs/defs/%s.ts is valid", (file, { tab }) => {
@@ -84,6 +91,7 @@ describe("tab registry", () => {
       "public",
       "private",
       "ops",
+      "consulting",
       "profiles",
       "nfc",
     ]);
@@ -96,6 +104,7 @@ describe("tab registry", () => {
       "public",
       "private",
       "ops",
+      "consulting",
       "units-link",
       "profiles",
       "nfc",
@@ -228,11 +237,11 @@ describe("panel tabs", () => {
     }
   });
 
-  it("only Ops takes sub-routes today", () => {
+  it("only Ops and Consulting take sub-routes today", () => {
     const withSubs = availableTabs(tabRegistry, "private")
       .filter((t) => t.kind === "panel" && t.subroutes)
       .map((t) => t.id);
-    expect(withSubs).toEqual(["ops"]);
+    expect(withSubs).toEqual(["ops", "consulting"]);
   });
 
   it("the public site has no tab with background work (no ops polling there)", () => {
@@ -241,7 +250,7 @@ describe("panel tabs", () => {
         .filter((t) => t.kind === "panel" && t.background)
         .map((t) => t.id);
     expect(withBackground("public")).toEqual([]);
-    expect(withBackground("private")).toEqual(["ops"]);
+    expect(withBackground("private")).toEqual(["ops", "consulting"]);
   });
 });
 
