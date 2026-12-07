@@ -15,9 +15,10 @@ import "./consulting.css";
  * straight to the commons-api app (`/api/apps/consulting/`), like the Ops and
  * NFC tabs, outside the src/api/client.ts rule.
  *
- * Route: `#/tab/consulting` = the desk's home, `#/tab/consulting/<clientId>` =
- * that client's workspace. The sub-route goes in as `clientId` (then the
- * `client` attribute); `consulting-desk:navigate` drives the route.
+ * Route: `#/tab/consulting` = the desk's home, `#/tab/consulting/<route>` =
+ * a client's workspace (`c001-acme`) or a desk view (`agents`, `agent-<id>`,
+ * `workflows`, `workflow-<id>`; the contract's "Routes"). The sub-route goes in
+ * as `clientId` (then the `client` attribute); `consulting-desk:navigate` drives it.
  */
 
 function forcedColorsQuery(): MediaQueryList | null {

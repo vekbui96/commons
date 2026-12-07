@@ -150,6 +150,11 @@ describe("ConsultingPanel", () => {
     expect(onSubChange).not.toHaveBeenCalled();
     fire("consulting-desk:navigate", { clientId: `c004-${"x".repeat(40)}` });
     expect(onSubChange).not.toHaveBeenCalled();
+    // Desk views are routes too (docs/consulting-desk-contract.md, "Routes"): one kebab segment.
+    fire("consulting-desk:navigate", { clientId: "agent-planner" });
+    expect(onSubChange).toHaveBeenLastCalledWith("agent-planner");
+    fire("consulting-desk:navigate", { clientId: "workflows" });
+    expect(onSubChange).toHaveBeenLastCalledWith("workflows");
   });
 
   it("count events set the tab badge", async () => {

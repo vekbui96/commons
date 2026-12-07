@@ -12,7 +12,7 @@ export default defineTab({
   background: () => import("@/shell/consulting/background"),
   // A board from a wide desk: give it the full-width column on desktop.
   fullWidth: true,
-  // #/tab/consulting/<clientId> = that client's workspace.
+  // #/tab/consulting/<route> = a client's workspace or a desk view (agents, workflows).
   subroutes: true,
   order: 27,
   visibility: "private",
