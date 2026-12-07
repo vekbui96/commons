@@ -159,3 +159,12 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   and desktop widths and look at it.
 - Every GitHub comment an agent posts as vekbui96 starts with `<!-- claude-agent -->`
   on its own line.
+
+## Innovation loop (`innovation/`)
+
+- After changing any loop elevated file (`innovation\loop.config.json`, `lib.ps1`, `hooks-server.ps1`,
+  `elevated-task.ps1`, `deploy-server.ps1`, `rollback-server.ps1`), refresh the admin copy with
+  `powershell -NoProfile -ExecutionPolicy Bypass -File innovation\install-task.ps1 -ElevatedOnly` (elevated) and
+  then run `& 'C:\Users\Ve Bui\.claude\skills\loop-install\scripts\test-loops.ps1' -Only commons` (source:
+  `vekbui96/homelab` `skills\loop-install\scripts\test-loops.ps1`); otherwise the loop's selftest fails with
+  `stale=<file>` and server deploys are refused.
