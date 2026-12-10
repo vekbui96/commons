@@ -1,0 +1,299 @@
+/* Home: layout only, tokens only. Rooms are plain sections with a heading; the
+   device tiles (ui-card) are the only framed boxes, never nested. */
+
+.hm {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.hm p {
+  margin: 0;
+}
+
+.hm-muted {
+  color: var(--text-muted);
+}
+
+.hm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hm-stream {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.hm-stream__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--warn);
+}
+
+.hm-stream[data-state="live"] .hm-stream__dot {
+  background: var(--ok);
+}
+
+.hm-rooms {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.hm-room {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hm-room__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+
+.hm-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.hm-tile__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hm-tile__name {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.hm-tile__state {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Stale: the last-known state, dimmed, with its time underneath. */
+.hm-tile--stale .hm-tile__head,
+.hm-tile--stale .hm-big {
+  opacity: 0.7;
+}
+
+.hm-tile__note {
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+
+.hm-tile__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.hm-link {
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.hm-big {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+/* Sliders: native range inputs in the accent colour, 44px tall to tap. */
+.hm-slider {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hm-slider__label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.hm-slider__input {
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.hm-slider__input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hm-climate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hm-climate__now {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hm-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hm-stepper__btn {
+  min-width: var(--tap);
+}
+
+.hm-stepper__value {
+  min-width: 4.5rem;
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.hm-mode {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.hm-media__title {
+  overflow-wrap: anywhere;
+}
+
+.hm-media__play {
+  justify-self: start;
+}
+
+/* The still is a button: tap for a new one. */
+.hm-camera {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 8rem;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hm-camera:disabled {
+  cursor: progress;
+}
+
+.hm-camera__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hm-camera__status {
+  font-size: var(--text-sm);
+}
+
+.hm-link:focus-visible,
+.hm-camera:focus-visible,
+.hm-slider__input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .hm-link:hover {
+    color: var(--text);
+  }
+  .hm-camera:not(:disabled):hover {
+    border-color: var(--line-strong);
+  }
+}
+
+.hm-activity {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hm-activity__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hm-activity__row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding-block: var(--space-2);
+}
+
+.hm-activity__time {
+  font-size: var(--text-sm);
+}
+
+.hm-activity__what {
+  display: grid;
+  min-width: 0;
+}
+
+.hm-activity__device {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .hm-stream__dot {
+    background: CanvasText;
+  }
+  .hm-tile__error {
+    border: var(--hairline) solid CanvasText;
+  }
+}

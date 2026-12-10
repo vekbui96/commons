@@ -22,6 +22,18 @@ export interface HealthResponse {
   db: "ok" | "error";
   schemaVersion: number | null;
   apps: string[];
+  /** Each reporting app's health signal, keyed by app id (additive; older APIs omit it). */
+  appHealth?: Record<string, AppHealthSignal>;
+  /** How many apps have `alert: true` (additive; older APIs omit it). */
+  appAlerts?: number;
+}
+
+/** One app's entry in GET /api/health `appHealth` (docs/api-contract.md). */
+export interface AppHealthSignal {
+  status: "ok" | "starting" | "degraded" | "down" | "misconfigured" | "disabled";
+  alert: boolean;
+  detail: string | null;
+  since: string | null;
 }
 
 export class ApiUnavailableError extends Error {
@@ -265,12 +277,27 @@ export function sendBinary<T>(
 
 /** GET a binary answer (an image, say) as a Blob. Errors come back as ApiError, like getJson. */
 export async function getBlob(url: string): Promise<Blob> {
+  return (await getBlobWithHeaders(url)).blob;
+}
+
+/**
+ * GET a binary answer with its response headers (a snapshot's taken-at time, say).
+ * Errors come back as ApiError like getJson, with `retryAfterSec` on a 429.
+ */
+export async function getBlobWithHeaders(url: string): Promise<{ blob: Blob; headers: Headers }> {
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
     const body = await errorBody(res);
-    throw new ApiError(res.status, typeof body.error === "string" ? body.error : undefined, url, body);
+    const retryAfter = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
+    throw new ApiError(
+      res.status,
+      typeof body.error === "string" ? body.error : undefined,
+      url,
+      body,
+      Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : null,
+    );
   }
-  return res.blob();
+  return { blob: await res.blob(), headers: res.headers };
 }
 
 /**

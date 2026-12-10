@@ -135,8 +135,17 @@ const liveFeedback = [
   },
 ];
 
+// Home controls (src/apps/home/, docs/api-contract.md "home"): already covered by its
+// private app (folder path + description), but its hub wording is checked by name too,
+// so a copy into shared code is caught. Never in public Commons.
+const homeControls = [
+  { what: "home hub banner (Home Assistant isn't answering)", needles: ["Home Assistant isn't answering"] },
+  { what: "home auth banner (refused the server's token)", needles: ["refused the server's token"] },
+];
+
 const items = [
   ...privateApps,
+  ...homeControls,
   ...liveFeedback,
   ...privateTabs,
   ...opsHub,

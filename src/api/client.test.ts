@@ -24,6 +24,7 @@ import {
   sendJson,
   sendBinary,
   getBlob,
+  getBlobWithHeaders,
   TOKEN_HEADER,
 } from "./client";
 
@@ -365,5 +366,24 @@ describe("binary requests", () => {
     const blob = await getBlob(`${base}/ok`);
     expect(blob.size).toBe(3);
     await expect(getBlob(`${base}/missing`)).rejects.toMatchObject({ status: 404, code: "not_found" });
+  });
+
+  it("getBlobWithHeaders keeps the headers and reads Retry-After on a 429", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.endsWith("/ok")
+        ? new Response(new Uint8Array([1, 2]), { headers: { "X-Taken": "2026-12-10T18:00:00.000Z" } })
+        : new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+            status: 429,
+            headers: { "Retry-After": "12" },
+          }),
+    );
+    const { blob, headers } = await getBlobWithHeaders(`${base}/ok`);
+    expect(blob.size).toBe(2);
+    expect(headers.get("X-Taken")).toBe("2026-12-10T18:00:00.000Z");
+    await expect(getBlobWithHeaders(`${base}/busy`)).rejects.toMatchObject({
+      status: 429,
+      code: "rate_limited",
+      retryAfterSec: 12,
+    });
   });
 });
