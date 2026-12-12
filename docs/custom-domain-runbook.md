@@ -1,6 +1,11 @@
 # Custom domain + Cloudflare for the public Commons (runbook)
 
-Status: **prepared, not done.** The public site is still https://vekbui96.github.io/commons/.
+Status: **site move prepared, not done.** The public site is still https://vekbui96.github.io/commons/.
+**Gateway edge done (2026-12-12):** the domain is `common-v.com`; the edge cutover printed `EDGE PASS`
+and the repo variable `NFC_GATEWAY` is `https://tags.common-v.com/public/v1` (step 7's first bullet).
+The Funnel base `https://server-pc.tail0e4194.ts.net:10000/public/v1` stays up in parallel until
+2026-12-26 as the rollback: `gh variable set NFC_GATEWAY --body https://server-pc.tail0e4194.ts.net:10000/public/v1 --repo vekbui96/commons`
+then `gh workflow run deploy-pages.yml --repo vekbui96/commons`.
 This is the cutover for serving it as `https://commons.<domain>/` with Cloudflare in front, and
 the way back. Plan: `plans\2026-12-02-server-architecture\README.md` Phase 2 (decision D2 picks
 the domain). The public API gateway's move to its own Cloudflare hostname

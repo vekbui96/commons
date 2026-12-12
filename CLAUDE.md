@@ -24,7 +24,7 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - `docs/consulting-desk-contract.md`: the Consulting tab (private, `src/shell/consulting/`) and the `<consulting-desk>` micro-frontend (identical in `vekbui96/consulting`, a private repo; the API contract lives there and in commons-api, never here). The innovation loop never touches it.
 - `docs/nfc-controls-contract.md`: NFC controls (public tag runner route, private editor tab; identical in nfc-controls, commons-api, commons-public).
 - `docs/custom-domain-runbook.md`: moving the public site to a custom domain behind Cloudflare
-  (prepared, not done): the repo variables `COMMONS_BASE`, `NFC_LOADER`, `NFC_GATEWAY`, the cutover, the rollback.
+  (site move prepared, not done; `NFC_GATEWAY` already on the Cloudflare edge `tags.common-v.com`): the repo variables `COMMONS_BASE`, `NFC_LOADER`, `NFC_GATEWAY`, the cutover, the rollback.
 - `src/apps/<id>/CLAUDE.md`: one per internal app (what it does, files, its rules,
   how to test it). Read the one for the app you are changing.
 - `docs/templates/app-CLAUDE.md`: the template for a new app's CLAUDE.md.
