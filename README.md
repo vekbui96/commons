@@ -156,6 +156,11 @@ the "Private" mark), with `/api` proxied to a local Commons API on 8790.
 Use PowerShell, not Git Bash, for builds: MSYS rewrites path-like env values
 such as `VITE_BASE=/commons/` and breaks every asset.
 
+The base path is configurable (`VITE_BASE`: `/commons/` by default for the public
+build, `/` for a domain root, `./` for a build that works at both). The Pages
+workflow reads it from the repo variable `COMMONS_BASE`; see
+`docs/custom-domain-runbook.md` for the custom-domain + Cloudflare cutover.
+
 ## Component library (private)
 
 `npm run storybook` runs the Commons Storybook (every `src/ui` component and the

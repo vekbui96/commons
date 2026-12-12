@@ -23,6 +23,8 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - `docs/ops-hub-contract.md`: the contract with the ops hub micro-frontend (Ops tab; identical in `D:\hub`).
 - `docs/consulting-desk-contract.md`: the Consulting tab (private, `src/shell/consulting/`) and the `<consulting-desk>` micro-frontend (identical in `vekbui96/consulting`, a private repo; the API contract lives there and in commons-api, never here). The innovation loop never touches it.
 - `docs/nfc-controls-contract.md`: NFC controls (public tag runner route, private editor tab; identical in nfc-controls, commons-api, commons-public).
+- `docs/custom-domain-runbook.md`: moving the public site to a custom domain behind Cloudflare
+  (prepared, not done): the repo variables `COMMONS_BASE`, `NFC_LOADER`, `NFC_GATEWAY`, the cutover, the rollback.
 - `src/apps/<id>/CLAUDE.md`: one per internal app (what it does, files, its rules,
   how to test it). Read the one for the app you are changing.
 - `docs/templates/app-CLAUDE.md`: the template for a new app's CLAUDE.md.
@@ -78,7 +80,7 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
   `vekbui96/nfc-controls`, never Commons source. Contract: `docs/nfc-controls-contract.md`,
   identical in nfc-controls, commons-api and commons-public (commons-backend writes it;
   copy it byte for byte). Public build: the `#/t/<id>?k=<key>` runner route, only when
-  `VITE_NFC_GATEWAY` is set; it loads `/nfc-controls/embed/v1.js` (same Pages origin) and
+  `VITE_NFC_GATEWAY` is set; it loads `/nfc-controls/embed/v1.js` (same Pages origin, or the full URL in `VITE_NFC_LOADER` on a custom domain) and
   talks to the public gateway. The key leaves the address bar at once (sessionStorage,
   mount option only; never logged). Private build: the "NFC controls" tab, loading
   `/nfc/embed/v1.js` (`tailscale serve` `/nfc`); its own requests to
@@ -148,6 +150,8 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 ## Deploy
 
 - **Public:** push to `main` (or `gh workflow run deploy-pages.yml --repo vekbui96/commons`).
+  The base path is `VITE_BASE` (`build/target.ts` `resolveBase`; the workflow reads the repo variable
+  `COMMONS_BASE`, default `/commons/`). Never hard-code `/commons/` in `src/`: use relative or hash URLs.
 - **Private:** `npm run deploy:private` from PowerShell on server-pc
   (`scripts/deploy-private.ps1`): builds with `COMMONS_TARGET=private`, checks
   dist, mirrors it into `D:\services\commons-web\` (that folder only). It never

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../AppRoutes";
-import { KEY_STORAGE_PREFIX, loaderUrl } from "./config";
+import { KEY_STORAGE_PREFIX, loaderUrl, NFC_PUBLIC_LOADER_PATH, resolvePublicLoader } from "./config";
 import { loadNfc, resetNfcModules, type NfcModule } from "./module";
 import { NfcPanelView } from "./NfcPanel";
 import { NfcRunnerRouteView } from "./NfcRunnerRoute";
@@ -74,6 +74,31 @@ describe("tag links", () => {
       "https://example.test/nfc-controls/embed/v1.js?t=2",
     );
     expect(standaloneUrl("https://example.test")).toBe("https://example.test/nfc/");
+  });
+
+  it("the public loader is the same-origin path unless a build setting names an https copy", () => {
+    expect(resolvePublicLoader(undefined)).toBe(NFC_PUBLIC_LOADER_PATH);
+    expect(resolvePublicLoader("")).toBe(NFC_PUBLIC_LOADER_PATH);
+    expect(resolvePublicLoader("https://example.github.io/nfc-controls/embed/v1.js")).toBe(
+      "https://example.github.io/nfc-controls/embed/v1.js",
+    );
+    expect(resolvePublicLoader("http://example.github.io/nfc-controls/embed/v1.js")).toBe(
+      NFC_PUBLIC_LOADER_PATH,
+    );
+    expect(resolvePublicLoader("https://example.test/other.js")).toBe(NFC_PUBLIC_LOADER_PATH);
+    expect(resolvePublicLoader("https://example.test/nfc-controls/embed/v1.js?x=1")).toBe(
+      NFC_PUBLIC_LOADER_PATH,
+    );
+    expect(resolvePublicLoader("nonsense")).toBe(NFC_PUBLIC_LOADER_PATH);
+  });
+
+  it("loads an absolute loader URL as-is, with the cache-buster", async () => {
+    const importer = vi.fn().mockResolvedValue({ ok: 1 });
+    const abs = "https://example.github.io/nfc-controls/embed/v1.js";
+    await loadNfc(abs, importer);
+    expect(importer.mock.calls[0]?.[0]).toMatch(
+      /^https:\/\/example\.github\.io\/nfc-controls\/embed\/v1\.js\?t=\d+$/,
+    );
   });
 
   it("shares one import per loader path, and forgets a failed one", async () => {

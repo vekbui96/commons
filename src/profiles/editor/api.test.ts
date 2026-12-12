@@ -8,6 +8,8 @@ import {
   getPublishStatus,
   problemsOf,
   profileLink,
+  resolvePublicSite,
+  DEFAULT_PUBLIC_SITE,
   publish,
   saveGuest,
   saveProfile,
@@ -90,6 +92,19 @@ describe("helpers", () => {
   it("builds the export URL and the public profile link", () => {
     expect(exportUrl("")).toBe("/api/apps/profiles/export");
     expect(profileLink("mary-ann")).toBe("https://vekbui96.github.io/commons/?profile=mary-ann");
+    expect(profileLink("mary-ann", "https://commons.example.com/")).toBe(
+      "https://commons.example.com/?profile=mary-ann",
+    );
+  });
+
+  it("reads the public site from a build setting, falling back to github.io", () => {
+    expect(resolvePublicSite(undefined)).toBe(DEFAULT_PUBLIC_SITE);
+    expect(resolvePublicSite("")).toBe(DEFAULT_PUBLIC_SITE);
+    expect(resolvePublicSite("https://commons.example.com")).toBe("https://commons.example.com/");
+    expect(resolvePublicSite(" https://commons.example.com/ ")).toBe("https://commons.example.com/");
+    expect(resolvePublicSite("http://commons.example.com/")).toBe(DEFAULT_PUBLIC_SITE);
+    expect(resolvePublicSite("https://commons.example.com/?x=1")).toBe(DEFAULT_PUBLIC_SITE);
+    expect(resolvePublicSite("not a url")).toBe(DEFAULT_PUBLIC_SITE);
   });
 
   it("suggests a kebab-case id from a name", () => {

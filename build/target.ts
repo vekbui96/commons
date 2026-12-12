@@ -22,6 +22,31 @@ export function resolveTarget(raw: string | undefined): CommonsTarget {
   throw new Error(`COMMONS_TARGET must be "public" or "private" (got ${JSON.stringify(raw)})`);
 }
 
+/** Where the public build lives today: https://vekbui96.github.io/commons/. */
+export const PUBLIC_PAGES_BASE = "/commons/";
+
+/**
+ * The site's base path. VITE_BASE wins when set ("/" for a custom domain root,
+ * "/commons/" for github.io, any "/sub/" for another host, or "./" for asset
+ * URLs relative to index.html, which work at both /commons/ and a domain root:
+ * routing is by hash, so the page is always that one index.html). Otherwise the
+ * public build and its preview use /commons/ and everything else (dev, the
+ * private build) uses "/". Paths get one leading and one trailing slash; a URL,
+ * "..", or anything with a query or hash is refused (a wrong base breaks every asset).
+ */
+export function resolveBase(raw: string | undefined, target: CommonsTarget, servingBuild: boolean): string {
+  const value = raw?.trim() ?? "";
+  if (value === "") return target === "public" && servingBuild ? PUBLIC_PAGES_BASE : "/";
+  if (value === "./" || value === ".") return "./";
+  // Git Bash rewrites "/commons/" into a Windows path (C:/Program Files/Git/commons/).
+  if (/^[a-z]+:/i.test(value) || value.includes("\\") || /[?#\s]/.test(value) || value.includes(".."))
+    throw new Error(
+      `VITE_BASE must be a path like "/" or "/commons/" (got ${JSON.stringify(raw)}). Building from Git Bash? Use PowerShell.`,
+    );
+  const segments = value.split("/").filter(Boolean);
+  return segments.length === 0 ? "/" : `/${segments.join("/")}/`;
+}
+
 /** Reads a manifest's visibility from its source text (validated against the loaded manifest in a test). */
 export function visibilityFromSource(source: string): "public" | "private" | undefined {
   const match = /\bvisibility\s*:\s*["'](public|private)["']/.exec(source);

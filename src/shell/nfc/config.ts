@@ -15,8 +15,35 @@ export const NFC_GATEWAY: string = (import.meta.env.VITE_NFC_GATEWAY ?? "").trim
 /** The static backup copy of the public tags (used only when the gateway is down), or "". */
 export const NFC_FALLBACK: string = (import.meta.env.VITE_NFC_FALLBACK ?? "").trim();
 
-/** The runner's loader on this repo's sibling Pages site (same origin as the public Commons). */
+/** The runner's loader on this repo's sibling Pages site (same origin as the public Commons on github.io). */
 export const NFC_PUBLIC_LOADER_PATH = "/nfc-controls/embed/v1.js";
+
+/**
+ * Where the public runner loads its loader from: VITE_NFC_LOADER when set (on a
+ * custom domain the sibling Pages site is no longer same-origin, so this is its
+ * full https github.io URL), else the same-origin path. Anything other than an
+ * https URL ending in the loader path falls back to the path.
+ */
+export function resolvePublicLoader(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value) return NFC_PUBLIC_LOADER_PATH;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol === "https:" &&
+      url.pathname.endsWith(NFC_PUBLIC_LOADER_PATH) &&
+      !url.search &&
+      !url.hash
+    )
+      return url.href;
+  } catch {
+    // Not a URL: use the same-origin path.
+  }
+  return NFC_PUBLIC_LOADER_PATH;
+}
+
+/** The public runner's loader (a same-origin path or an absolute https URL). */
+export const NFC_PUBLIC_LOADER: string = resolvePublicLoader(import.meta.env.VITE_NFC_LOADER);
 
 /** Loading the public loader must finish within this (a cold load on cellular). */
 export const NFC_PUBLIC_TIMEOUT_MS = 10000;
