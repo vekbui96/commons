@@ -6,9 +6,12 @@ is a separate repo, **Commons API** (`vekbui96/commons-api`,
 
 **One repo, two builds** (`COMMONS_TARGET`, see `build/target.ts`):
 
-- **Public** (default): GitHub Pages, https://vekbui96.github.io/commons/, base
-  `/commons/`. Only `visibility: "public"` apps; private apps are cut out of the
-  bundle, not just hidden.
+- **Public** (default): GitHub Pages at the custom domain **https://common-v.com/**
+  (apex, Cloudflare in front, since 2026-12-12; https://vekbui96.github.io/commons/
+  301s there and keeps the hash). Built with repo variable `COMMONS_BASE=./`
+  (relative assets; the code default is still `/commons/`). Only
+  `visibility: "public"` apps; private apps are cut out of the bundle, not just hidden.
+  Written NFC tag links and `DEFAULT_PUBLIC_SITE` stay on github.io on purpose.
 - **Private**: every app, base `/`, the API on the same origin under `/api`.
   Served from `D:\services\commons-web\` on server-pc by `tailscale serve` on
   port 8445, **tailnet only, never Funnel**.
@@ -24,7 +27,7 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - `docs/consulting-desk-contract.md`: the Consulting tab (private, `src/shell/consulting/`) and the `<consulting-desk>` micro-frontend (identical in `vekbui96/consulting`, a private repo; the API contract lives there and in commons-api, never here). The innovation loop never touches it.
 - `docs/nfc-controls-contract.md`: NFC controls (public tag runner route, private editor tab; identical in nfc-controls, commons-api, commons-public).
 - `docs/custom-domain-runbook.md`: moving the public site to a custom domain behind Cloudflare
-  (site move prepared, not done; `NFC_GATEWAY` already on the Cloudflare edge `tags.common-v.com`): the repo variables `COMMONS_BASE`, `NFC_LOADER`, `NFC_GATEWAY`, the cutover, the rollback.
+  (done 2026-12-12: the site is at the apex `common-v.com`, the gateway at `tags.common-v.com`): the repo variables `COMMONS_BASE`, `NFC_LOADER`, `NFC_GATEWAY`, the cutover, the rollback.
 - `src/apps/<id>/CLAUDE.md`: one per internal app (what it does, files, its rules,
   how to test it). Read the one for the app you are changing.
 - `docs/templates/app-CLAUDE.md`: the template for a new app's CLAUDE.md.
@@ -152,7 +155,8 @@ detail never goes here.** It goes in that app's own CLAUDE.md.
 - **Public:** push to `main` (or `gh workflow run deploy-pages.yml --repo vekbui96/commons`).
   The base path is `VITE_BASE` (`build/target.ts` `resolveBase`; the workflow reads the repo variable
   `COMMONS_BASE`, default `/commons/`). Never hard-code `/commons/` in `src/`: use relative or hash URLs.
-- **Private:** `npm run deploy:private` from PowerShell on server-pc
+- **Private:** `npm run deploy:private` from PowerShell on server-pc, with
+  `$env:VITE_PUBLIC_SITE='https://common-v.com/'` set (profile links; clear it after)
   (`scripts/deploy-private.ps1`): builds with `COMMONS_TARGET=private`, checks
   dist, mirrors it into `D:\services\commons-web\` (that folder only). It never
   touches `tailscale serve`; commons-api owns the 8445 handlers (`/` static,

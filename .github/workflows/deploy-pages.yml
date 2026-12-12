@@ -31,9 +31,10 @@ jobs:
       - name: Build with Pages base path
         run: npm run build
         env:
-          # Served from https://vekbui96.github.io/commons/ (also the build default).
-          # On a custom domain root set the repo variable COMMONS_BASE to "/"
-          # (docs/custom-domain-runbook.md). Unset = /commons/, as today.
+          # Served at https://common-v.com/ (custom domain; github.io/commons/
+          # redirects there). The repo variable COMMONS_BASE is "./" (relative
+          # assets, work at both addresses); "/" later is optional
+          # (docs/custom-domain-runbook.md). Unset = /commons/ (github.io only).
           VITE_BASE: ${{ vars.COMMONS_BASE || '/commons/' }}
           # Commons API base URL (docs/api-contract.md). Unset until the API is
           # deployed: set the repo variable COMMONS_API then.

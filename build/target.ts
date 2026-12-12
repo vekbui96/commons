@@ -22,7 +22,10 @@ export function resolveTarget(raw: string | undefined): CommonsTarget {
   throw new Error(`COMMONS_TARGET must be "public" or "private" (got ${JSON.stringify(raw)})`);
 }
 
-/** Where the public build lives today: https://vekbui96.github.io/commons/. */
+/**
+ * The public build's default base, for https://vekbui96.github.io/commons/. The live site
+ * is https://common-v.com/, built with VITE_BASE="./" (repo variable COMMONS_BASE).
+ */
 export const PUBLIC_PAGES_BASE = "/commons/";
 
 /**

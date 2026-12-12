@@ -5,7 +5,9 @@ homepage has a sticky header (the "Commons" pill, an avatar badge, and a row
 of tab chips) over the selected tab's apps; some apps live inside Commons,
 others are links to sites elsewhere.
 
-Live: https://vekbui96.github.io/commons/
+Live: https://common-v.com/ (GitHub Pages behind Cloudflare since 2026-12-12; the old
+address https://vekbui96.github.io/commons/ redirects there, keeping the `#/...` route.
+See `docs/custom-domain-runbook.md`.)
 
 ## Two builds, one repo
 
@@ -322,8 +324,10 @@ PowerShell and CI. CI always runs the full `verify`.
 builds the public target, checks `dist/` has no private app, and publishes it.
 To redeploy by hand: `gh workflow run deploy-pages.yml --repo vekbui96/commons`.
 
-**Private (server-pc):** from PowerShell on server-pc, `npm run deploy:private`
-(`scripts/deploy-private.ps1`). It builds with `COMMONS_TARGET=private`, checks
+**Private (server-pc):** from PowerShell on server-pc,
+`$env:VITE_PUBLIC_SITE='https://common-v.com/'; npm run deploy:private; Remove-Item Env:VITE_PUBLIC_SITE`
+(`scripts/deploy-private.ps1`; the variable makes the Profiles editor hand out
+links on the domain; without it they point at github.io, which still redirects). It builds with `COMMONS_TARGET=private`, checks
 `dist/` holds the private apps and loads assets from `/`, then mirrors `dist/`
 into `D:\services\commons-web\`, replacing that folder's contents only. Never
 from Git Bash. It does not touch `tailscale serve`: the Commons API side owns the

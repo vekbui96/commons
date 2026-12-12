@@ -20,7 +20,8 @@ const APPS_DIR = fileURLToPath(new URL("./src/apps", import.meta.url));
 const TAB_DEFS_DIR = fileURLToPath(new URL("./src/tabs/defs", import.meta.url));
 
 export default defineConfig(({ command, isPreview }) => ({
-  // Public builds are served from https://vekbui96.github.io/commons/; the
+  // Public builds default to https://vekbui96.github.io/commons/ (the live site,
+  // https://common-v.com/, is built with VITE_BASE="./"); the
   // private build from the root of its tailnet-only host. The default is baked
   // in (not passed via env) so a build from any shell gets it right; VITE_BASE
   // overrides it for other hosts, e.g. "/" for a custom domain root
@@ -33,7 +34,8 @@ export default defineConfig(({ command, isPreview }) => ({
     // project site). On a custom domain: the full github.io URL of that loader.
     "import.meta.env.VITE_NFC_LOADER": JSON.stringify(process.env.VITE_NFC_LOADER ?? ""),
     // The public site's address, for links the private build hands out
-    // (profile links). "" = https://vekbui96.github.io/commons/.
+    // (profile links). "" = https://vekbui96.github.io/commons/ (redirects to
+    // https://common-v.com/); run deploy:private with VITE_PUBLIC_SITE=https://common-v.com/.
     "import.meta.env.VITE_PUBLIC_SITE": JSON.stringify(process.env.VITE_PUBLIC_SITE ?? ""),
     // Public NFC tags (src/shell/nfc/config.ts). Always a string literal, so
     // `if (import.meta.env.VITE_NFC_GATEWAY)` folds away when it's unset.

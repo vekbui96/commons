@@ -1,6 +1,22 @@
 # Custom domain + Cloudflare for the public Commons (runbook)
 
-Status: **site move prepared, not done.** The public site is still https://vekbui96.github.io/commons/.
+Status: **done (2026-12-12).** The public site is **https://common-v.com/**. Ve chose the **apex**
+(`common-v.com`), not the `commons.<domain>` subdomain this runbook was written for: read
+`commons.<domain>` below as `common-v.com`. Live state: Pages custom domain `common-v.com` (cert
+issued, Enforce HTTPS on); Cloudflare proxied, the four GitHub Pages A records on the apex (step 3's
+apex variant), `www` CNAME redirecting to the apex, SSL Full (strict), Rocket Loader and Email
+Obfuscation off; https://vekbui96.github.io/commons/ 301s to the domain and keeps the `#/...` hash;
+the gateway allows the origin `https://common-v.com` (github.io stays allowed). Repo variables:
+`COMMONS_BASE=./` (`/` later, optional), `NFC_LOADER` = the github.io loader, `NFC_GATEWAY` below.
+The private build was redeployed with `VITE_PUBLIC_SITE=https://common-v.com/` (profile links).
+Step 8 check, 2026-12-12: everything passed at 390px and 1440px (home, `#/apps/<id>`, github.io
+redirect keeping the hash, a github.io tag link opening the runner on the domain with the loader
+from github.io and the gateway answering, `?profile=`, every asset 200, `cf-cache-status: HIT` on
+`/assets/*`, www and http to `https://common-v.com/`). One open item: Cloudflare **Web Analytics
+automatic setup is on** (it injects `static.cloudflareinsights.com/beacon.min.js` and posts to
+`/cdn-cgi/rum`), against step 6 "no automatic analytics injection"; turning it off is Ve's
+(Cloudflare dashboard). Tag links in the contract and `DEFAULT_PUBLIC_SITE` stay on github.io on
+purpose (a written tag must outlive the domain).
 **Gateway edge done (2026-12-12):** the domain is `common-v.com`; the edge cutover printed `EDGE PASS`
 and the repo variable `NFC_GATEWAY` is `https://tags.common-v.com/public/v1` (step 7's first bullet).
 The Funnel base `https://server-pc.tail0e4194.ts.net:10000/public/v1` stays up in parallel until
