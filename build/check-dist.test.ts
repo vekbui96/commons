@@ -8,14 +8,25 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-function checkDist(target: "public" | "private", files: Record<string, string>) {
+function checkDist(
+  target: "public" | "private",
+  files: Record<string, string>,
+  env: Record<string, string> = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), "commons-dist-"));
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
   const res = spawnSync(process.execPath, [join(ROOT, "scripts", "check-dist.mjs"), target], {
-    env: { ...process.env, COMMONS_DIST_DIR: dir, VITE_NFC_GATEWAY: "" },
+    env: {
+      ...process.env,
+      COMMONS_DIST_DIR: dir,
+      VITE_NFC_GATEWAY: "",
+      VITE_NFC_LOADER: "",
+      VITE_BASE: "",
+      ...env,
+    },
     encoding: "utf8",
   });
   return { code: res.status, out: `${res.stdout}${res.stderr}` };
@@ -131,4 +142,42 @@ describe("check-dist: component library (private, /components/)", () => {
       expect(res.out).toMatch(/component library files in the public build/);
     });
   }
+});
+
+describe("check-dist: base path and NFC loader (custom domain)", () => {
+  const page = (base: string) => ({
+    ...clean,
+    "index.html": `<!doctype html><script type="module" crossorigin src="${base}assets/index-abc.js"></script>`,
+  });
+
+  it("passes when index.html loads assets from the base (/commons/ by default, / on a domain root)", () => {
+    expect(checkDist("public", page("/commons/")).code).toBe(0);
+    expect(checkDist("public", page("/"), { VITE_BASE: "/" }).code).toBe(0);
+    expect(checkDist("public", page("./"), { VITE_BASE: "./" }).code).toBe(0);
+  });
+
+  it("fails when the assets come from another base", () => {
+    const res = checkDist("public", page("/"));
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/loads its assets from \/ but the base is \/commons\//);
+    expect(checkDist("public", page("C:/Program Files/Git/commons/"), { VITE_BASE: "/commons/" }).code).toBe(
+      1,
+    );
+  });
+
+  it("refuses a loader setting that is not an https nfc-controls loader URL", () => {
+    for (const bad of [
+      "http://example.github.io/nfc-controls/embed/v1.js",
+      "https://example.test/x.js",
+      "nope",
+    ]) {
+      const res = checkDist("public", clean, { VITE_NFC_LOADER: bad });
+      expect(res.code).toBe(1);
+      expect(res.out).toMatch(/VITE_NFC_LOADER must be an https URL/);
+    }
+    expect(
+      checkDist("public", clean, { VITE_NFC_LOADER: "https://example.github.io/nfc-controls/embed/v1.js" })
+        .code,
+    ).toBe(0);
+  });
 });

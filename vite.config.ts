@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
-import { excludePrivateApps, excludePrivateTabs, resolveTarget } from "./build/target";
+import { excludePrivateApps, excludePrivateTabs, resolveBase, resolveTarget } from "./build/target";
 
 // The Commons API (vekbui96/commons-api, default port 8790). Dev convenience
 // only: production calls go through src/api/client.ts with VITE_COMMONS_API.
@@ -23,11 +23,18 @@ export default defineConfig(({ command, isPreview }) => ({
   // Public builds are served from https://vekbui96.github.io/commons/; the
   // private build from the root of its tailnet-only host. The default is baked
   // in (not passed via env) so a build from any shell gets it right; VITE_BASE
-  // still overrides it for other hosts.
-  base:
-    process.env.VITE_BASE ?? (TARGET === "public" && (command === "build" || isPreview) ? "/commons/" : "/"),
+  // overrides it for other hosts, e.g. "/" for a custom domain root
+  // (docs/custom-domain-runbook.md). Routing is by hash, so only assets care.
+  base: resolveBase(process.env.VITE_BASE, TARGET, command === "build" || isPreview === true),
   define: {
     "import.meta.env.COMMONS_TARGET": JSON.stringify(TARGET),
+    // Where the public runner loads <nfc-controls> from. "" = the same origin's
+    // /nfc-controls/embed/v1.js (github.io, where nfc-controls is a sibling
+    // project site). On a custom domain: the full github.io URL of that loader.
+    "import.meta.env.VITE_NFC_LOADER": JSON.stringify(process.env.VITE_NFC_LOADER ?? ""),
+    // The public site's address, for links the private build hands out
+    // (profile links). "" = https://vekbui96.github.io/commons/.
+    "import.meta.env.VITE_PUBLIC_SITE": JSON.stringify(process.env.VITE_PUBLIC_SITE ?? ""),
     // Public NFC tags (src/shell/nfc/config.ts). Always a string literal, so
     // `if (import.meta.env.VITE_NFC_GATEWAY)` folds away when it's unset.
     "import.meta.env.VITE_NFC_GATEWAY": JSON.stringify(process.env.VITE_NFC_GATEWAY ?? ""),

@@ -32,7 +32,9 @@ jobs:
         run: npm run build
         env:
           # Served from https://vekbui96.github.io/commons/ (also the build default).
-          VITE_BASE: /commons/
+          # On a custom domain root set the repo variable COMMONS_BASE to "/"
+          # (docs/custom-domain-runbook.md). Unset = /commons/, as today.
+          VITE_BASE: ${{ vars.COMMONS_BASE || '/commons/' }}
           # Commons API base URL (docs/api-contract.md). Unset until the API is
           # deployed: set the repo variable COMMONS_API then.
           VITE_COMMONS_API: ${{ vars.COMMONS_API || '' }}
@@ -42,11 +44,16 @@ jobs:
           # copy (repo variables, docs/nfc-controls-contract.md). Unset = no route.
           VITE_NFC_GATEWAY: ${{ vars.NFC_GATEWAY || '' }}
           VITE_NFC_FALLBACK: ${{ vars.NFC_FALLBACK || '' }}
+          # The runner's <nfc-controls> loader. Unset = same origin (github.io). On a
+          # custom domain: the full https URL of the nfc-controls Pages loader.
+          VITE_NFC_LOADER: ${{ vars.NFC_LOADER || '' }}
       - name: Check no private app reached the public build
         run: node scripts/check-dist.mjs public
         env:
           # The one tailnet-named origin allowed in the public bundle (exact match).
           VITE_NFC_GATEWAY: ${{ vars.NFC_GATEWAY || '' }}
+          VITE_NFC_LOADER: ${{ vars.NFC_LOADER || '' }}
+          VITE_BASE: ${{ vars.COMMONS_BASE || '/commons/' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

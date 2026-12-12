@@ -7,6 +7,7 @@ import {
   EXCLUDE_PLACEHOLDER,
   excludePrivateApps,
   privateAppFolders,
+  resolveBase,
   resolveTarget,
   visibilityFromSource,
 } from "./target";
@@ -33,6 +34,21 @@ describe("build target", () => {
     expect(resolveTarget("")).toBe("public");
     expect(resolveTarget("Private")).toBe("private");
     expect(() => resolveTarget("staging")).toThrow(/COMMONS_TARGET/);
+  });
+
+  it("resolves the base path: /commons/ for the public build, / elsewhere, VITE_BASE wins", () => {
+    expect(resolveBase(undefined, "public", true)).toBe("/commons/");
+    expect(resolveBase("", "public", true)).toBe("/commons/");
+    expect(resolveBase(undefined, "public", false)).toBe("/");
+    expect(resolveBase(undefined, "private", true)).toBe("/");
+    expect(resolveBase("/", "public", true)).toBe("/");
+    expect(resolveBase("/commons/", "public", true)).toBe("/commons/");
+    expect(resolveBase("commons", "public", true)).toBe("/commons/");
+    expect(resolveBase("/a//b", "private", true)).toBe("/a/b/");
+    expect(resolveBase("./", "public", true)).toBe("./");
+    expect(resolveBase(".", "public", true)).toBe("./");
+    for (const bad of ["C:/Program Files/Git/commons/", "https://x.test/", "/a/../b/", "/a?x", "\\commons\\"])
+      expect(() => resolveBase(bad, "public", true)).toThrow(/VITE_BASE/);
   });
 
   it("reads visibility from manifest source", () => {

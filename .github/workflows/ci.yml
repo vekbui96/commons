@@ -33,6 +33,12 @@ jobs:
         run: npm run build && node scripts/check-dist.mjs public
         env:
           VITE_NFC_GATEWAY: https://gateway.example.ts.net:10000/public/v1
+      - name: Build (public target, custom-domain settings) and check base and NFC loader
+        run: npm run build && node scripts/check-dist.mjs public
+        env:
+          VITE_BASE: ./
+          VITE_NFC_GATEWAY: https://tags.example.com/public/v1
+          VITE_NFC_LOADER: https://example.github.io/nfc-controls/embed/v1.js
       - name: Build (public target)
         run: npm run build
       - name: Check no private app reached the public build

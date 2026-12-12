@@ -10,10 +10,10 @@
  * scripts/deploy-private.ps1 runs the private one before copying.
  * Needs Node 22.18+ (imports build/target.ts with native type stripping).
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { privateAppFolders, privateTabIds, resolveTarget } from "../build/target.ts";
+import { privateAppFolders, privateTabIds, resolveBase, resolveTarget } from "../build/target.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // COMMONS_DIST_DIR: another folder to check (tests use a temporary one).
@@ -193,6 +193,39 @@ const runnerHits = contents
 const publicLoaderHits = contents
   .filter(({ text }) => text.includes("/nfc-controls/embed/v1.js"))
   .map(({ file }) => file);
+// VITE_NFC_LOADER (custom domain): an https URL ending in the loader path, else the
+// build quietly falls back to the same-origin path, which 404s off github.io.
+const loaderSetting = (process.env.VITE_NFC_LOADER ?? "").trim();
+if (target === "public" && loaderSetting) {
+  let ok = false;
+  try {
+    const url = new URL(loaderSetting);
+    ok = url.protocol === "https:" && url.pathname.endsWith("/nfc-controls/embed/v1.js") && !url.search;
+  } catch {
+    ok = false;
+  }
+  if (!ok)
+    problems.push(
+      `VITE_NFC_LOADER must be an https URL ending in /nfc-controls/embed/v1.js: ${JSON.stringify(loaderSetting)}`,
+    );
+  else if (gateway && !contents.some(({ text }) => text.includes(loaderSetting)))
+    problems.push(`VITE_NFC_LOADER is set but ${loaderSetting} is not in the build`);
+}
+
+// The base path (VITE_BASE, default /commons/ for the public build): index.html must
+// load its assets from it, or every asset 404s (a blank page that still returns 200).
+// Read with the same env as the build (vite.config.ts uses resolveBase too).
+{
+  const base = resolveBase(process.env.VITE_BASE, target, true);
+  const indexPath = join(DIST, "index.html");
+  const indexText = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : "";
+  const used = /src="([^"]*?)assets\//.exec(indexText)?.[1];
+  if (used !== undefined && used !== base)
+    problems.push(
+      `index.html loads its assets from ${used} but the base is ${base} (VITE_BASE=${JSON.stringify(process.env.VITE_BASE ?? "")})`,
+    );
+}
+
 if (target === "public" && gateway) {
   if (runnerHits.length === 0) problems.push("VITE_NFC_GATEWAY is set but the #/t/ runner route is missing");
   if (publicLoaderHits.length === 0)

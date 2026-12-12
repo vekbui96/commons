@@ -77,11 +77,31 @@ export function exportUrl(base: string | null = API_BASE): string {
   return appApiUrl(APP, "export", base);
 }
 
-/** The public site's link that picks a profile. */
-export const PUBLIC_SITE = "https://vekbui96.github.io/commons/";
+/** The public site today (github.io). */
+export const DEFAULT_PUBLIC_SITE = "https://vekbui96.github.io/commons/";
 
-export function profileLink(id: string): string {
-  return `${PUBLIC_SITE}?profile=${encodeURIComponent(id)}`;
+/**
+ * The public site's address: VITE_PUBLIC_SITE (an https URL, e.g. a custom
+ * domain after the cutover in docs/custom-domain-runbook.md) or the github.io
+ * one. Always ends in "/".
+ */
+export function resolvePublicSite(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value) return DEFAULT_PUBLIC_SITE;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.search || url.hash) return DEFAULT_PUBLIC_SITE;
+    return url.href.endsWith("/") ? url.href : `${url.href}/`;
+  } catch {
+    return DEFAULT_PUBLIC_SITE;
+  }
+}
+
+/** The public site's link that picks a profile. */
+export const PUBLIC_SITE = resolvePublicSite(import.meta.env.VITE_PUBLIC_SITE);
+
+export function profileLink(id: string, site: string = PUBLIC_SITE): string {
+  return `${site}?profile=${encodeURIComponent(id)}`;
 }
 
 /** "Mary Ann" -> "mary-ann": a suggested id for a new profile. */
