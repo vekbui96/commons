@@ -3,8 +3,10 @@
 Status: **prepared, not done.** The public site is still https://vekbui96.github.io/commons/.
 This is the cutover for serving it as `https://commons.<domain>/` with Cloudflare in front, and
 the way back. Plan: `plans\2026-12-02-server-architecture\README.md` Phase 2 (decision D2 picks
-the domain). The public API gateway's move to its own Cloudflare hostname is the backend half
-(commons-public, its `docs/api-contract.md`); this file only uses its result.
+the domain). The public API gateway's move to its own Cloudflare hostname
+(`https://tags.<domain>/public/v1`) is the backend half: contract `docs/nfc-controls-contract.md`
+("Public edge (Cloudflare)"), runbook `homelab/stacks/edge/README.md` (vekbui96/homelab PR #11).
+This file only uses its result. The two are independent: either can go first.
 
 Cloudflare cannot proxy `*.github.io`. It sits in front of a domain Ve owns, whose DNS is on
 Cloudflare, and that domain points at GitHub Pages.
@@ -18,7 +20,7 @@ keeps today's behaviour.
 | -------------- | -------------------------------------------- | ----------------------------------------------------- |
 | `COMMONS_BASE` | `/commons/`                                  | `./` during the move, then `/` (optional)             |
 | `NFC_LOADER`   | same origin `/nfc-controls/embed/v1.js`      | `https://vekbui96.github.io/nfc-controls/embed/v1.js` |
-| `NFC_GATEWAY`  | the current gateway URL (already a variable) | `https://<gateway host from the contract>/public/v1`  |
+| `NFC_GATEWAY`  | the current gateway URL (already a variable) | `https://tags.<domain>/public/v1`, after `EDGE PASS`  |
 | `COMMONS_API`  | unset (no backend in the public build)       | unchanged                                             |
 
 - `COMMONS_BASE=./` makes asset URLs relative to `index.html`. Routing is by hash, so the page is
@@ -60,10 +62,11 @@ keeps today's behaviour.
    (Apex instead of a subdomain: A `185.199.108.153`, `185.199.109.153`, `185.199.110.153`,
    `185.199.111.153`; AAAA `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`,
    `2606:50c0:8003::153`. Values from GitHub's docs on 2026-12-12; recheck before use.)
-4. **Gateway CORS (backend).** commons-public allows `Origin: https://commons.<domain>` as well as
-   `https://vekbui96.github.io` (both during the move; NFC tags carry the github.io link). This is
-   a contract change in `docs/nfc-controls-contract.md` ("CORS"), all four repos. If the gateway
-   also gets its Cloudflare hostname now, the front end sets `NFC_GATEWAY` to it (step 7).
+4. **Gateway CORS (backend).** Add `https://commons.<domain>` to the gateway's allowed origins
+   (`GATEWAY_ALLOWED_ORIGINS`, contract "CORS"). `https://vekbui96.github.io` stays allowed
+   forever: written tags point there. Without this the runner on the domain gets `403
+origin_not_allowed` and shows the backup copy. The gateway's own edge cutover
+   (`homelab/stacks/edge/README.md`) is separate and may come before or after.
 5. **Repo custom domain (Ve).** vekbui96/commons Settings > Pages > Custom domain:
    `commons.<domain>`, Save. The site uses a workflow, so no `CNAME` file is needed or read; the
    setting is the only switch. Wait for the DNS check and the certificate (minutes, up to 24 hours
@@ -83,11 +86,16 @@ keeps today's behaviour.
      hashed, so they never go stale. Everything else (`index.html`, `favicon.svg`): default
      (Cloudflare does not cache HTML), so each deploy shows up at once. No purge needed on deploy.
 7. **Point the remaining settings at the domain (front end).**
-   - `NFC_GATEWAY` to the new gateway URL once the backend contract names it (redeploy).
+   - `NFC_GATEWAY` to `https://tags.<domain>/public/v1` **only after the backend's edge cutover
+     script reports `EDGE PASS`** (`homelab/stacks/edge/README.md`). Until then it stays the
+     Funnel base; both run in parallel for two weeks after the cutover. Redeploy. The runner
+     (nfc-controls PR #1) treats Cloudflare's own non-JSON answers (502/503/530 HTML, a 429
+     without CORS) like a network error and falls back to the backup copy.
    - Optionally `COMMONS_BASE=/` (redeploy). `./` works fine on the domain; `/` only tidies URLs.
    - Profile links: run `npm run deploy:private` with `$env:VITE_PUBLIC_SITE="https://commons.<domain>/"`.
-   - Update `CLAUDE.md`, `README.md`, the nfc-controls contract's tag-link row (backend owns it),
-     and the user skill `public-commons-page` with the new address.
+   - Update `CLAUDE.md`, `README.md` and the user skill `public-commons-page` with the new
+     address. The tag link in the contract **stays** on github.io (a written tag must keep
+     working if the domain lapses).
 8. **Check (front end).** In Playwright at 390px and 1440px:
    - `https://commons.<domain>/` renders, tiles show, a `#/apps/<id>` route works, no console
      errors, every asset 200 (`cf-cache-status: HIT` on a second load of `/assets/*`).
@@ -124,8 +132,9 @@ Fast, in this order; each step stands alone.
    With `COMMONS_BASE` at `./` (or unset) it works as is. If it was moved to `/`, unset it and run
    `gh workflow run deploy-pages.yml --repo vekbui96/commons` (about 2 minutes of broken assets).
 2. **Ve:** Cloudflare: set the `commons` record to DNS only, or delete it.
-3. **Front end:** put `NFC_GATEWAY` back to the previous value if it changed, and unset
-   `NFC_LOADER` (optional: the absolute loader also works on github.io), then redeploy.
+3. **Front end:** put `NFC_GATEWAY` back to the Funnel base if it changed (also the gateway
+   edge's own rollback), and unset `NFC_LOADER` (optional: the absolute loader also works on
+   github.io), then redeploy.
 4. **Backend:** keep `https://vekbui96.github.io` in the gateway's allowed origins (it never left).
 
 Old NFC tags and shared links point at github.io, so they keep working through a rollback.
