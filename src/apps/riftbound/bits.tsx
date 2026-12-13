@@ -1,15 +1,6 @@
-import type { ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { cx } from "@/ui";
-import {
-  DOMAIN_NAMES,
-  GLOSSARY,
-  keywordsOf,
-  resourcesNeeded,
-  segments,
-  SNAPSHOT,
-  timing,
-  typeLine,
-} from "./cards";
+import { DOMAIN_NAMES, GLOSSARY, keywordsOf, segments, SNAPSHOT, timing, typeLine } from "./cards";
 import { DECK_VERSIONS } from "./content/decks";
 import { FORMAT } from "./content/format";
 import { SOURCE_BY_ID } from "./content/sources";
@@ -29,17 +20,25 @@ export function StatusBadge({ status }: { status: Provenance["status"] }) {
   return <span className={cx("ui-badge ui-badge--sm", TONE[status])}>{STATUS_LABEL[status]}</span>;
 }
 
-/** The label every recommendation carries; opens to show the full source metadata. */
-export function Prov({ p }: { p: Provenance }) {
+/**
+ * The label every recommendation carries; opens to show the full source metadata.
+ * `inline`: just the status chip, at the end of a line of text (the summary).
+ */
+export function Prov({ p, inline }: { p: Provenance; inline?: boolean }) {
   const src = SOURCE_BY_ID.get(p.sourceId);
   const deck = DECK_VERSIONS.find((d) => d.id === p.deckVersion);
+  const who = src?.publisher ?? "Unknown source";
   return (
-    <details className="rb-prov">
-      <summary>
+    <details className={cx("ui-disclosure ui-disclosure--quiet rb-prov", inline && "rb-prov--inline")}>
+      <summary className="ui-disclosure__summary">
         <StatusBadge status={p.status} />
-        <span className="rb-prov__who">{src?.publisher ?? "Unknown source"}</span>
+        {inline ? (
+          <span className="rb-sr">, source: {who}</span>
+        ) : (
+          <span className="rb-prov__who">{who}</span>
+        )}
       </summary>
-      <dl className="rb-prov__meta">
+      <dl className="ui-disclosure__body rb-prov__meta">
         <div>
           <dt>Source</dt>
           <dd>
@@ -159,16 +158,34 @@ export function CardText({ text }: { text: string }) {
   );
 }
 
+/** "7E 3P 6 Might", read out as "7 energy, 3 power, 6 Might". */
 export function Costs({ card }: { card: Card }) {
   const bits: ReactNode[] = [];
-  if (card.energy !== null) bits.push(<span key="e">{card.energy}E</span>);
-  if (card.power) bits.push(<span key="p">{card.power}P</span>);
-  if (card.might !== null) bits.push(<span key="m">{card.might} Might</span>);
+  const words: string[] = [];
+  if (card.energy !== null) {
+    bits.push(<span key="e">{card.energy}E</span>);
+    words.push(`${card.energy} energy`);
+  }
+  if (card.power) {
+    bits.push(<span key="p">{card.power}P</span>);
+    words.push(`${card.power} power`);
+  }
+  if (card.might !== null) {
+    bits.push(<span key="m">{card.might} Might</span>);
+    words.push(`${card.might} Might`);
+  }
   if (!bits.length) return null;
-  return <span className="rb-costs num">{bits}</span>;
+  return (
+    <span className="rb-costs num">
+      <span className="rb-costs__short" aria-hidden="true">
+        {bits}
+      </span>
+      <span className="rb-sr">{words.join(", ")}</span>
+    </span>
+  );
 }
 
-export function CardThumb({ card, size = "sm" }: { card: Card; size?: "sm" | "md" }) {
+export function CardThumb({ card, size = "sm", eager }: { card: Card; size?: "sm" | "md"; eager?: boolean }) {
   if (!card.image)
     return <span className={cx("rb-thumb", `rb-thumb--${size}`, "rb-thumb--none")} aria-hidden="true" />;
   return (
@@ -176,7 +193,8 @@ export function CardThumb({ card, size = "sm" }: { card: Card; size?: "sm" | "md
       className={cx("rb-thumb", `rb-thumb--${size}`)}
       src={card.image}
       alt=""
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : undefined}
       decoding="async"
       width={size === "sm" ? 40 : 64}
       height={size === "sm" ? 56 : 89}
@@ -184,55 +202,76 @@ export function CardThumb({ card, size = "sm" }: { card: Card; size?: "sm" | "md
   );
 }
 
-/** Full card facts: the expandable body of a card row. */
-export function CardFacts({ card, children }: { card: Card; children?: ReactNode }) {
-  const kws = keywordsOf(card);
+/** A 96px card thumb that opens the full card art in a sheet; focus returns to the thumb. */
+export function CardArt({ card }: { card: Card }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  if (!card.image) return null;
   return (
-    <div className="rb-facts">
-      {card.image && (
-        <a className="rb-facts__art" href={card.image} target="_blank" rel="noopener noreferrer">
+    <>
+      <button
+        ref={opener}
+        type="button"
+        className="rb-art"
+        aria-label={`Show the ${card.name} card`}
+        onClick={() => dialog.current?.showModal?.()}
+      >
+        <img src={card.image} alt="" loading="lazy" decoding="async" width={96} height={134} />
+      </button>
+      <dialog
+        ref={dialog}
+        className="ui-dialog ui-dialog--sheet"
+        aria-labelledby={titleId}
+        onClose={() => opener.current?.focus()}
+        onClick={(e) => {
+          // A click on the backdrop (the dialog element itself) closes it.
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <div className="ui-dialog__body rb-art__sheet">
+          <h2 className="ui-dialog__title" id={titleId}>
+            {card.name}
+          </h2>
           <img
+            className="rb-art__full"
             src={card.image}
             alt={`${card.name} card`}
             loading="lazy"
             decoding="async"
-            width={186}
-            height={260}
+            width={372}
+            height={520}
           />
-        </a>
-      )}
+          <div className="ui-dialog__actions">
+            <button
+              type="button"
+              className="ui-button ui-button--secondary"
+              onClick={() => dialog.current?.close()}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+/** The card itself: art thumb (opens the full card), type line, official text, keywords, timing. */
+export function CardFacts({ card, children }: { card: Card; children?: ReactNode }) {
+  const kws = keywordsOf(card);
+  const domains = card.domains.length
+    ? card.domains.map((d) => DOMAIN_NAMES[d] ?? d).join(", ")
+    : "Domain not listed in the official data";
+  return (
+    <div className="rb-facts">
+      <CardArt card={card} />
       <div className="rb-facts__body">
-        <dl className="rb-stats">
-          <div>
-            <dt>Type</dt>
-            <dd>
-              {typeLine(card)}
-              {card.typeFrom === "image-alt-text" && " (from the official image text)"}
-            </dd>
-          </div>
-          <div>
-            <dt>Domain</dt>
-            <dd>
-              {card.domains.length
-                ? card.domains.map((d) => DOMAIN_NAMES[d] ?? d).join(", ")
-                : "Not listed in the official data"}
-            </dd>
-          </div>
-          <div>
-            <dt>Cost</dt>
-            <dd className="num">{resourcesNeeded(card)}</dd>
-          </div>
-          {card.might !== null && (
-            <div>
-              <dt>Might</dt>
-              <dd className="num">{card.might}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Card</dt>
-            <dd className="num">{card.id}</dd>
-          </div>
-        </dl>
+        <p className="rb-muted">
+          {typeLine(card)}
+          {card.typeFrom === "image-alt-text" && " (from the official image text)"} · {domains}
+          {card.might !== null && ` · ${card.might} Might`} · <span className="num">{card.id}</span>
+        </p>
         <CardText text={card.text} />
         {kws.length > 0 && (
           <dl className="rb-glossary">

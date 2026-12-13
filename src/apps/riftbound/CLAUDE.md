@@ -12,4 +12,4 @@ Rules:
 - Never invent card text, lists, rates or advice. Every note, plan and threat rating carries a `Provenance`; AI analysis says so.
 - Card names in content must match the snapshot exactly (`content.test.ts`). Images hotlink Riot's CDN; never copy them or guide text into the repo.
 
-Test: `npm run check:app -- riftbound`. Check 390px and 1440px, light and dark. Known exception: `ui-segmented` is 36px on fine pointers until DS-4.
+Test: `npm run check:app -- riftbound`. Check 390px and 1440px, light and dark.

@@ -17,7 +17,7 @@ export function Segmented<T extends string | number>({
   disabled?: boolean;
 }) {
   return (
-    <div className="ui-segmented" role="group" aria-label={label}>
+    <div className="ui-segmented ui-segmented--lg" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -37,7 +37,6 @@ export function Segmented<T extends string | number>({
 /**
  * The matchup bar: who you face (tap to change), Full or Quick, turn order and game.
  * Sticky under the site header once a legend is picked, so the toggles stay one tap away.
- * TODO(DS-4): the segmented controls are 36px on fine pointers until the shared 44px size lands.
  */
 export function MatchupBar({
   barRef,
@@ -52,6 +51,9 @@ export function MatchupBar({
   onOrder,
   game,
   onGame,
+  sections,
+  current,
+  onJump,
 }: {
   barRef: Ref<HTMLDivElement>;
   legend: Card | null;
@@ -65,6 +67,10 @@ export function MatchupBar({
   onOrder: (o: TurnOrder) => void;
   game: GameNumber;
   onGame: (g: GameNumber) => void;
+  /** Jump links to the page's sections (empty before a pick). */
+  sections: { id: string; label: string }[];
+  current: string | null;
+  onJump: (id: string) => void;
 }) {
   const champ = legend ? legendChampion(legend) : "";
   const rest = legend ? legend.name.slice(champ.length) : "";
@@ -130,6 +136,21 @@ export function MatchupBar({
           onChange={onGame}
         />
       </div>
+      {sections.length > 0 && (
+        <nav className="rb-jump" aria-label="Sections">
+          {sections.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={cx("ui-chip", current === s.id && "is-selected")}
+              aria-current={current === s.id ? "location" : undefined}
+              onClick={() => onJump(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

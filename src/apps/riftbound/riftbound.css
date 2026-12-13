@@ -229,6 +229,8 @@
 .rb-domain {
   width: 1rem;
   height: 1rem;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
 }
 
 /* Sections and two-column layout. */
@@ -324,14 +326,61 @@
 }
 
 .rb-notes li {
-  display: grid;
-  gap: var(--space-1);
   max-width: 70ch;
 }
 
+/* The 30-second summary: one tight list, the source chip at the end of each line. */
+.rb-summary {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .rb-summary li {
+  max-width: 70ch;
   padding-inline-start: var(--space-3);
   border-inline-start: 3px solid var(--accent);
+}
+
+.rb-prov--inline {
+  display: inline-block;
+  vertical-align: middle;
+  margin-block: calc(-1 * var(--space-2));
+}
+
+.rb-prov--inline[open] {
+  display: block;
+  margin-block: 0;
+}
+
+.rb-prov--inline > .ui-disclosure__summary,
+.rb-chipinfo > .ui-disclosure__summary {
+  width: auto;
+}
+
+.rb-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-2);
+}
+
+.rb-chipinfo[open] {
+  flex-basis: 100%;
+}
+
+.rb-caveat {
+  font-size: var(--text-sm);
+}
+
+/* Jump links: one scrolling row of chips in the sticky bar. */
+.rb-jump {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .rb-bullets {
@@ -355,16 +404,6 @@
   margin: 0;
 }
 
-.rb-prov summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
 .rb-prov__meta {
   display: grid;
   gap: var(--space-1);
@@ -373,7 +412,6 @@
 }
 
 .rb-prov__meta div,
-.rb-stats div,
 .rb-glossary div {
   display: flex;
   flex-wrap: wrap;
@@ -381,14 +419,12 @@
 }
 
 .rb-prov__meta dt,
-.rb-stats dt,
 .rb-glossary dt {
   color: var(--text-muted);
   min-width: 7rem;
 }
 
 .rb-prov__meta dd,
-.rb-stats dd,
 .rb-glossary dd {
   margin: 0;
 }
@@ -455,17 +491,71 @@
   height: 5.5rem;
 }
 
-.rb-facts {
-  display: grid;
-  gap: var(--space-4);
-  padding-block: var(--space-3) var(--space-4);
+.rb-costs__short {
+  display: inline-flex;
+  gap: var(--space-2);
 }
 
-.rb-facts__art img {
+.rb-row > .ui-badge {
+  flex: none;
+}
+
+.rb-row__why {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+.rb-threat__body {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-2) var(--space-4);
+}
+
+.rb-facts {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+/* The card art: a fixed 96px box with a fill, opening the full card in a sheet. */
+.rb-art {
+  display: block;
+  width: 6rem;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.rb-art:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rb-art img {
+  display: block;
   width: 100%;
-  max-width: 12rem;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rb-art__sheet {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+
+.rb-art__full {
+  width: 100%;
+  max-width: 22rem;
   height: auto;
   border-radius: var(--radius);
+  background: var(--surface-2);
 }
 
 .rb-facts__body {
@@ -473,14 +563,6 @@
   gap: var(--space-3);
 }
 
-@media (min-width: 40rem) {
-  .rb-facts {
-    grid-template-columns: 10rem minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.rb-stats,
 .rb-glossary {
   display: grid;
   gap: var(--space-1);
@@ -644,13 +726,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.rb-disclosure summary {
-  min-height: var(--tap);
-  display: flex;
-  align-items: center;
-  cursor: pointer;
 }
 
 .rb-pre {

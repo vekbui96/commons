@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { findCard, legendKit, SNAPSHOT, typeLine } from "./cards";
+import { findCard, legendKit, LEGENDS, SNAPSHOT, typeLine } from "./cards";
 import { Prov, Section, StatusBadge } from "./bits";
 import { formatDate } from "./helpers";
 import { DECK_VERSIONS, DECKS, SHEN_INTERACTIONS, SHEN_V1, SHEN_V2 } from "./content/decks";
@@ -25,7 +25,7 @@ import { LegendPanel } from "./Picker";
 import { G1Preview, SideboardPlanner, SwapSummary } from "./Sideboard";
 import { load, save, type Settings } from "./storage";
 import { ThreatLibrary } from "./Threats";
-import { matchupFor, plansFor, strategy, summary, threats, type Context } from "./view";
+import { condense, matchupFor, plansFor, resultFor, strategy, summary, threats, type Context } from "./view";
 import "./riftbound.css";
 
 const PLAN_KEYS: StrategyKey[] = [
@@ -45,17 +45,28 @@ function Notes({ notes }: { notes: Note[] }) {
     <ul className="rb-notes">
       {notes.map((n) => (
         <li key={n.text}>
-          <p>{n.text}</p>
-          <Prov p={n.provenance} />
+          {n.text} <Prov p={n.provenance} inline />
         </li>
       ))}
     </ul>
   );
 }
 
-function StrategyBlock({ plan, keys }: { plan: Partial<Record<StrategyKey, Note[]>>; keys: StrategyKey[] }) {
+function StrategyBlock({
+  plan: full,
+  keys,
+  skip,
+}: {
+  plan: Partial<Record<StrategyKey, Note[]>>;
+  keys: StrategyKey[];
+  /** Notes already shown above (quick reference: the summary's battlefield line). */
+  skip?: Set<string>;
+}) {
+  const plan = skip
+    ? Object.fromEntries(Object.entries(full).map(([k, ns]) => [k, ns.filter((n) => !skip.has(n.text))]))
+    : full;
   const filled = keys.filter((k) => plan[k]?.length);
-  const empty = keys.filter((k) => !plan[k]?.length);
+  const empty = keys.filter((k) => !full[k]?.length);
   return (
     <div className="rb-strategy">
       {filled.map((k) => (
@@ -94,6 +105,71 @@ function useStickyOffsets(root: RefObject<HTMLDivElement>, bar: RefObject<HTMLDi
   }, [root, bar]);
 }
 
+/** Open the connection to Riot's card CDN while the route is mounted, so the first art arrives sooner. */
+function usePreconnect() {
+  useEffect(() => {
+    const img = LEGENDS.find((c) => c.image)?.image;
+    if (!img) return;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = new URL(img).origin;
+    link.crossOrigin = "";
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, []);
+}
+
+const JUMPS_FULL = [
+  { id: "summary", label: "Summary" },
+  { id: "threats", label: "Threats" },
+  { id: "sideboard", label: "Sideboard" },
+  { id: "mulligan", label: "Mulligan" },
+  { id: "plan", label: "Plan" },
+  { id: "composition", label: "More" },
+];
+const JUMPS_QUICK = [
+  { id: "summary", label: "Summary" },
+  { id: "sideboard", label: "Sideboard" },
+  { id: "threats", label: "Threats" },
+  { id: "mulligan", label: "Mulligan" },
+];
+
+/** The section whose heading last passed under the sticky bar (for aria-current on the jump links). */
+function useCurrentSection(ids: string[]): string | null {
+  const [current, setCurrent] = useState<string | null>(null);
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!key) return;
+    const list = key.split(",");
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const bar = document.querySelector(".rb-bar");
+      const line = (bar?.getBoundingClientRect().bottom ?? 0) + 24;
+      let hit: string | null = null;
+      let best = -Infinity;
+      for (const id of list) {
+        const top = document.getElementById(`rb-sec-${id}`)?.getBoundingClientRect().top;
+        if (top !== undefined && top <= line && top > best) {
+          best = top;
+          hit = id;
+        }
+      }
+      setCurrent(hit ?? list[0]!);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [key]);
+  return current;
+}
+
 /** Scroll a section's heading to just under the sticky header and bar. */
 function scrollToSection(id: string, focus = false) {
   const sec = document.getElementById(`rb-sec-${id}`);
@@ -122,6 +198,7 @@ export default function RiftboundApp() {
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   useStickyOffsets(rootRef, barRef);
+  usePreconnect();
   const panelId = useId();
   const [picking, setPicking] = useState(!legend);
   const [pickFocus, setPickFocus] = useState(false);
@@ -158,6 +235,9 @@ export default function RiftboundApp() {
   const kit = legend ? legendKit(legend) : [];
   const deckInfo = DECKS.find((d) => d.id === deck.deckId)!;
 
+  const jumps = !ctx ? [] : settings.quick ? JUMPS_QUICK : JUMPS_FULL;
+  const current = useCurrentSection(jumps.map((j) => j.id));
+
   const setGame = (game: GameNumber) => {
     if (game === settings.game) return;
     update({ game });
@@ -188,6 +268,9 @@ export default function RiftboundApp() {
       }}
       game={settings.game}
       onGame={setGame}
+      sections={jumps}
+      current={current}
+      onJump={(id) => scrollToSection(id, true)}
     />
   );
 
@@ -227,22 +310,48 @@ export default function RiftboundApp() {
     </label>
   );
 
+  // The summary drops "Watch for" lines about threats listed right below it (top 3).
+  const condensed = condense(bullets, threatList.filter((t) => t.note).slice(0, 3));
+  const tier = condensed.tier;
   const summarySection = ctx && (
     <Section id="summary" title={SECTION_TITLES.summary}>
-      <p className="rb-difficulty">
-        Difficulty: <strong>{DIFFICULTY_LABEL[matchup?.difficulty.level ?? "unknown"]}</strong>.{" "}
-        <span className="rb-muted">{DIFFICULTY_NOTE}</span>
-      </p>
+      <div className="rb-verdict">
+        {tier && (
+          <details className="ui-disclosure rb-chipinfo">
+            <summary className="ui-disclosure__summary">
+              <span className="ui-badge">
+                {resultFor(ctx.legend)!.result.tier === "Watch"
+                  ? "Watch list"
+                  : `${resultFor(ctx.legend)!.result.tier} tier`}{" "}
+                (whole field)
+              </span>
+            </summary>
+            <div className="ui-disclosure__body">
+              <p>{tier.text}</p>
+              {tier.provenance && <Prov p={tier.provenance} />}
+            </div>
+          </details>
+        )}
+        <details className="ui-disclosure rb-chipinfo">
+          <summary className="ui-disclosure__summary">
+            <span className="ui-badge">
+              Difficulty: {DIFFICULTY_LABEL[matchup?.difficulty.level ?? "unknown"]}
+            </span>
+          </summary>
+          <div className="ui-disclosure__body">
+            <p className="rb-muted">{DIFFICULTY_NOTE}</p>
+          </div>
+        </details>
+      </div>
       {matchup?.caveats.map((c) => (
-        <p key={c} className="ui-notice ui-notice--warn rb-notice">
-          {c}
+        <p key={c} className="rb-caveat">
+          <span className="ui-badge ui-badge--sm ui-badge--warn">Note</span> {c}
         </p>
       ))}
-      <ul className="rb-notes rb-summary" aria-label="Summary">
-        {bullets.map((b) => (
+      <ul className="rb-summary" aria-label="Summary">
+        {condensed.lines.map((b) => (
           <li key={b.text}>
-            <p>{b.text}</p>
-            {b.provenance && <Prov p={b.provenance} />}
+            {b.text} {b.provenance && <Prov p={b.provenance} inline />}
           </li>
         ))}
       </ul>
@@ -251,7 +360,11 @@ export default function RiftboundApp() {
 
   const mulligan = (
     <Section id="mulligan" title={SECTION_TITLES.mulligan}>
-      <StrategyBlock plan={plan_} keys={["battlefield", "opening", "mulligan"]} />
+      <StrategyBlock
+        plan={plan_}
+        keys={["battlefield", "opening", "mulligan"]}
+        skip={settings.quick ? new Set(condensed.lines.map((b) => b.text)) : undefined}
+      />
     </Section>
   );
 
@@ -266,32 +379,34 @@ export default function RiftboundApp() {
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <details className="rb-disclosure">
-        <summary>
+      <details className="ui-disclosure">
+        <summary className="ui-disclosure__summary">
           Banned: {BAN_LIST.cards.length} cards, {BAN_LIST.battlefields.length} battlefields
         </summary>
-        <p className="rb-h3">Cards</p>
-        <p>{BAN_LIST.cards.join(", ")}.</p>
-        <p className="rb-h3">Battlefields</p>
-        <p>{BAN_LIST.battlefields.join(", ")}.</p>
-        {BAN_LIST.notes.map((n) => (
-          <p key={n} className="rb-muted">
-            {n}
-          </p>
-        ))}
-        <ul className="rb-bullets">
-          {BAN_LIST.history.map((h) => {
-            const src = SOURCES.find((s) => s.id === h.sourceId);
-            return (
-              <li key={h.date}>
-                {formatDate(h.date)}:{" "}
-                <a href={src?.url} target="_blank" rel="noopener noreferrer">
-                  {src?.title}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="ui-disclosure__body">
+          <p className="rb-h3">Cards</p>
+          <p>{BAN_LIST.cards.join(", ")}.</p>
+          <p className="rb-h3">Battlefields</p>
+          <p>{BAN_LIST.battlefields.join(", ")}.</p>
+          {BAN_LIST.notes.map((n) => (
+            <p key={n} className="rb-muted">
+              {n}
+            </p>
+          ))}
+          <ul className="rb-bullets">
+            {BAN_LIST.history.map((h) => {
+              const src = SOURCES.find((s) => s.id === h.sourceId);
+              return (
+                <li key={h.date}>
+                  {formatDate(h.date)}:{" "}
+                  <a href={src?.url} target="_blank" rel="noopener noreferrer">
+                    {src?.title}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </details>
     </Section>
   );

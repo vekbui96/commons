@@ -81,13 +81,15 @@ function ChecksSummary({ checks }: { checks: Check[] }) {
           ))}
         </ul>
       )}
-      <details className="rb-disclosure">
-        <summary>All checks</summary>
-        <ul className="rb-checks" aria-label="Deck checks">
-          {checks.map((c) => (
-            <CheckItem key={c.id} c={c} />
-          ))}
-        </ul>
+      <details className="ui-disclosure">
+        <summary className="ui-disclosure__summary">All checks</summary>
+        <div className="ui-disclosure__body">
+          <ul className="rb-checks" aria-label="Deck checks">
+            {checks.map((c) => (
+              <CheckItem key={c.id} c={c} />
+            ))}
+          </ul>
+        </div>
       </details>
     </div>
   );
@@ -359,7 +361,7 @@ export function SideboardPlanner({
   return (
     <div className="rb-sb">
       {plans.length > 1 && (
-        <div className="ui-segmented rb-wrap" role="group" aria-label="Sideboard plan">
+        <div className="ui-segmented ui-segmented--lg rb-wrap" role="group" aria-label="Sideboard plan">
           {plans.map((p) => (
             <button
               key={p.id}
@@ -407,70 +409,78 @@ export function SideboardPlanner({
 
       <div className="rb-more">
         {plan && (reasons.length > 0 || plan.notes.length > 0) && (
-          <details className="rb-disclosure">
-            <summary>Why these swaps</summary>
-            {reasons.length > 0 && (
-              <ul className="rb-swaps">
-                {reasons.map((x) => (
-                  <li key={`${x.card}-${x.reason}`}>
-                    <strong>{x.card}:</strong> {x.reason}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {plan.notes.map((n) => (
-              <p key={n} className="rb-muted">
-                {n}
-              </p>
-            ))}
+          <details className="ui-disclosure">
+            <summary className="ui-disclosure__summary">Why these swaps</summary>
+            <div className="ui-disclosure__body">
+              {reasons.length > 0 && (
+                <ul className="rb-swaps">
+                  {reasons.map((x) => (
+                    <li key={`${x.card}-${x.reason}`}>
+                      <strong>{x.card}:</strong> {x.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {plan.notes.map((n) => (
+                <p key={n} className="rb-muted">
+                  {n}
+                </p>
+              ))}
+            </div>
           </details>
         )}
         {original && (
-          <details className="rb-disclosure">
-            <summary>Greg's original plan (pre-ban list)</summary>
-            <ul className="rb-swaps">
-              {original.ins.map((x) => (
-                <li key={`oi-${x.card}`}>
-                  <span className="num">+{x.qty}</span> {x.card}
-                </li>
+          <details className="ui-disclosure">
+            <summary className="ui-disclosure__summary">Greg's original plan (pre-ban list)</summary>
+            <div className="ui-disclosure__body">
+              <ul className="rb-swaps">
+                {original.ins.map((x) => (
+                  <li key={`oi-${x.card}`}>
+                    <span className="num">+{x.qty}</span> {x.card}
+                  </li>
+                ))}
+                {original.outs.map((x) => (
+                  <li key={`oo-${x.card}`}>
+                    <span className="num">−{x.qty}</span> {x.card}
+                  </li>
+                ))}
+              </ul>
+              {original.notes.map((n) => (
+                <p key={n} className="rb-muted">
+                  {n}
+                </p>
               ))}
-              {original.outs.map((x) => (
-                <li key={`oo-${x.card}`}>
-                  <span className="num">−{x.qty}</span> {x.card}
-                </li>
-              ))}
-            </ul>
-            {original.notes.map((n) => (
-              <p key={n} className="rb-muted">
-                {n}
-              </p>
-            ))}
-            <Prov p={original.provenance} />
+              <Prov p={original.provenance} />
+            </div>
           </details>
         )}
         {plan && plan.alternatives.length > 0 && (
-          <details className="rb-disclosure">
-            <summary>Alternatives ({plan.alternatives.length})</summary>
-            <ul className="rb-alts">
-              {plan.alternatives.map((alt) => (
-                <li key={alt.text}>
-                  <p>{alt.text}</p>
-                  <button
-                    type="button"
-                    className="ui-button ui-button--secondary rb-start"
-                    aria-label={`Apply: ${alt.text}`}
-                    onClick={() => onSwaps(applyAlternative(swaps, alt))}
-                  >
-                    Apply
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <details className="ui-disclosure">
+            <summary className="ui-disclosure__summary">Alternatives ({plan.alternatives.length})</summary>
+            <div className="ui-disclosure__body">
+              <ul className="rb-alts">
+                {plan.alternatives.map((alt) => (
+                  <li key={alt.text}>
+                    <p>{alt.text}</p>
+                    <button
+                      type="button"
+                      className="ui-button ui-button--secondary rb-start"
+                      aria-label={`Apply: ${alt.text}`}
+                      onClick={() => onSwaps(applyAlternative(swaps, alt))}
+                    >
+                      Apply
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </details>
         )}
-        <details className="rb-disclosure">
-          <summary>Deck list as text</summary>
-          <pre className="rb-pre">{exportList(deck, result)}</pre>
+        <details className="ui-disclosure">
+          <summary className="ui-disclosure__summary">Deck list as text</summary>
+          <div className="ui-disclosure__body">
+            <pre className="rb-pre">{exportList(deck, result)}</pre>
+          </div>
         </details>
       </div>
     </div>
