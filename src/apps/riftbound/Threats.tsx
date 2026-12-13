@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CATEGORY_NAMES, CATEGORY_ORDER, resourcesNeeded, type ThreatCategory } from "./cards";
-import { answersIn } from "./helpers";
 import { CardFacts, CardThumb, Costs, DomainIcons, Prov } from "./bits";
+import { answersIn, domainEdge } from "./helpers";
 import type { DeckVersion } from "./model";
 import { LEVEL_LABEL, PRIORITY_LABEL } from "./parts";
 import { short, type Threat } from "./view";
@@ -12,13 +12,20 @@ const ORIGIN_LABEL = {
   legend: "Their legend",
 } as const;
 
+const THREAT_BADGE = {
+  critical: "ui-badge--threat-critical",
+  high: "ui-badge--threat-high",
+  medium: "ui-badge--threat-medium",
+  low: "ui-badge--threat-low",
+} as const;
+
 /** A text marker so Critical and High differ without colour. */
 const LEVEL_MARK = { critical: " ▲▲", high: " ▲", medium: "", low: "" } as const;
 
 export function ThreatRow({ t, deck, eager }: { t: Threat; deck: DeckVersion; eager?: boolean }) {
   const answers = answersIn(t.card, deck);
   return (
-    <li className="rb-threat">
+    <li className={`rb-threat ${domainEdge(t.card.domains)}`}>
       <details>
         <summary className="rb-row">
           <CardThumb card={t.card} eager={eager} />
@@ -31,9 +38,7 @@ export function ThreatRow({ t, deck, eager }: { t: Threat; deck: DeckVersion; ea
             <span className="rb-row__why">{t.note ? short(t.note.why) : ORIGIN_LABEL[t.origin]}</span>
           </span>
           {t.note ? (
-            <span
-              className={`ui-badge ui-badge--sm${t.note.level === "critical" || t.note.level === "high" ? " ui-badge--danger" : ""}`}
-            >
+            <span className={`ui-badge ui-badge--sm ${THREAT_BADGE[t.note.level]}`}>
               {LEVEL_LABEL[t.note.level]}
               <span aria-hidden="true">{LEVEL_MARK[t.note.level]}</span>
             </span>

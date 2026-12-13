@@ -3,9 +3,51 @@
    interactions). Wide screens: two columns, plan on the left, threats and
    sideboard on the right. Card art carries the game's look; colours are roles. */
 
+/* The app root carries data-theme="riftbound": a dark panel that bleeds to the screen
+   edges on phones and sits as a rounded panel in the wide column on larger screens. */
 .rb {
   display: grid;
   gap: var(--space-5);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: var(--space-4) var(--gutter) var(--space-8);
+}
+
+@media (min-width: 48rem) {
+  .rb {
+    margin-inline: 0;
+    padding: var(--space-6);
+    border-radius: var(--radius-lg);
+  }
+}
+
+/* Domain colour on the leading edge of a card row (the game's own colour coding). */
+.rb-edge {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--line);
+}
+.rb-edge--fury {
+  border-inline-start-color: var(--domain-fury);
+}
+.rb-edge--calm {
+  border-inline-start-color: var(--domain-calm);
+}
+.rb-edge--mind {
+  border-inline-start-color: var(--domain-mind);
+}
+.rb-edge--body {
+  border-inline-start-color: var(--domain-body);
+}
+.rb-edge--chaos {
+  border-inline-start-color: var(--domain-chaos);
+}
+.rb-edge--order {
+  border-inline-start-color: var(--domain-order);
+}
+
+.rb-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .rb p {

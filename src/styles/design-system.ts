@@ -11,4 +11,6 @@
 import "@vekbui96/design-system/fonts/commons.css";
 import "@vekbui96/design-system/tokens.css";
 import "@vekbui96/design-system/themes/commons.css";
+// Scoped themes: one subtree opts in with data-theme (the Riftbound companion's root).
+import "@vekbui96/design-system/scoped/riftbound.css";
 import "@vekbui96/design-system/base.css";
