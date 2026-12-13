@@ -126,6 +126,76 @@
   text-decoration: underline;
 }
 
+.rb-main {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.rb-bar__deck {
+  display: none;
+}
+
+.rb-linkbtn {
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Desktop: the matchup bar becomes a sticky left rail beside the content. */
+@media (min-width: 64rem) {
+  .rb--matchup {
+    grid-template-columns: 18rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-8);
+  }
+
+  .rb--matchup > .rb-bar {
+    position: sticky;
+    top: calc(var(--rb-head, 0px) + var(--space-4));
+    max-height: calc(100vh - var(--rb-head, 0px) - var(--space-6));
+    overflow-y: auto;
+    gap: var(--space-3);
+    padding-block: 0;
+    border-block-end: 0;
+  }
+
+  .rb--matchup .rb-bar__row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rb--matchup .rb-opp {
+    flex: none;
+    width: 100%;
+  }
+
+  .rb--matchup .rb-bar__deck {
+    display: block;
+  }
+
+  .rb--matchup .rb-jump {
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: visible;
+    padding-block-start: var(--space-3);
+    border-block-start: var(--hairline) solid var(--line);
+  }
+
+  .rb--matchup :is(a, button, summary, input, select, [tabindex]) {
+    scroll-margin-top: 0;
+  }
+
+  .rb-version {
+    max-width: 24rem;
+  }
+}
+
 .rb-mydeck {
   display: grid;
   gap: var(--space-2);
@@ -287,7 +357,7 @@
   gap: var(--space-6);
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .rb-layout {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);

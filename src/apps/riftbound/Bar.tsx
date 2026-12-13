@@ -51,6 +51,8 @@ export function MatchupBar({
   onOrder,
   game,
   onGame,
+  deckLabel,
+  onDeck,
   sections,
   current,
   onJump,
@@ -67,6 +69,9 @@ export function MatchupBar({
   onOrder: (o: TurnOrder) => void;
   game: GameNumber;
   onGame: (g: GameNumber) => void;
+  /** Shown in the desktop rail only (the select itself lives in the deck section). */
+  deckLabel: string;
+  onDeck: () => void;
   /** Jump links to the page's sections (empty before a pick). */
   sections: { id: string; label: string }[];
   current: string | null;
@@ -136,6 +141,14 @@ export function MatchupBar({
           onChange={onGame}
         />
       </div>
+      {legend && !quick && (
+        <p className="rb-bar__deck rb-muted">
+          My deck: {deckLabel}.{" "}
+          <button type="button" className="rb-linkbtn" onClick={onDeck}>
+            Change
+          </button>
+        </p>
+      )}
       {sections.length > 0 && (
         <nav className="rb-jump" aria-label="Sections">
           {sections.map((s) => (
