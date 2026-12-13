@@ -1,5 +1,7 @@
 // Refresh the Riftbound card snapshot used by the Riftbound Matchup Companion
-// (src/apps/riftbound/data/cards.json).
+// (src/apps/riftbound/data/cards.json), and the trimmed copy the app loads up front
+// (data/cards.lite.json, see riftbound-lite.mjs; `node scripts/riftbound-lite.mjs` rebuilds
+// just that one after a content change).
 //
 //   node scripts/riftbound-cards.mjs            fetch the official card gallery, write the snapshot
 //   node scripts/riftbound-cards.mjs --check    fetch and report what would change, write nothing
@@ -15,6 +17,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildLite, LITE_PATH, snapshotText, readContent } from "./riftbound-lite.mjs";
 
 const GALLERY = "https://playriftbound.com/en-us/card-gallery/";
 const OUT = join(
@@ -196,7 +199,11 @@ if (prev) {
   if (gone.length) console.log("removed:", gone.join(", "));
 }
 console.log(`${cards.length} cards from ${raw.length} printings, sets ${snapshot.source.sets.join(" ")}`);
+const lite = buildLite(snapshot, readContent());
+console.log(`lite: ${lite.cards.length} cards`);
 if (!checkOnly) {
-  writeFileSync(OUT, JSON.stringify(snapshot, null, 0).replace(/},{"id"/g, '},\n{"id"') + "\n");
+  writeFileSync(OUT, snapshotText(snapshot));
   console.log(`wrote ${OUT}`);
+  writeFileSync(LITE_PATH, snapshotText(lite));
+  console.log(`wrote ${LITE_PATH}`);
 }

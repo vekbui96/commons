@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categorise, findCard, GLOSSARY, keywordsOf, LEGENDS, legendKit, segments } from "./cards";
+import { categorise, findCard, GLOSSARY, keywordsOf, LEGENDS, legendKit, segments, SNAPSHOT } from "./cards";
 import { DECK_VERSIONS, SHEN_V2 } from "./content/decks";
 import { BAN_LIST, FORMAT } from "./content/format";
 import { applyAlternative, applySwaps, bump, exportList, planSwaps, total, validate } from "./deck";
@@ -49,7 +49,16 @@ describe("sideboard checks", () => {
   });
 
   it("checks domain identity, champion, signature limit and bans", () => {
-    const off = { ...v2, main: [...v2.main.slice(1), { card: "Falling Star", qty: 3 }] };
+    // An off-domain card the app knows (the lite card file holds what the content names).
+    const shen = findCard(v2.legend)!;
+    const offCard = SNAPSHOT.cards.find(
+      (c) =>
+        c.type === "spell" &&
+        c.domains.length > 0 &&
+        !c.domains.some((d) => shen.domains.includes(d)) &&
+        !c.supertypes.includes("signature"),
+    )!;
+    const off = { ...v2, main: [...v2.main.slice(1), { card: offCard.name, qty: 3 }] };
     expect(
       validate(off, planSwaps(undefined), FORMAT, BAN_LIST).find((c) => c.id === "domains")!.severity,
     ).toBe("error");

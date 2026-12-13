@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { findCard, SNAPSHOT } from "./cards";
+import { findCard } from "./cards";
+import FULL_RAW from "./data/cards.json";
 import { DECK_VERSIONS, SHEN_INTERACTIONS, SHEN_PLAN, SHEN_V1, SHEN_V2 } from "./content/decks";
 import { BAN_LIST, FORMAT } from "./content/format";
 import { MATCHUPS } from "./content/matchups";
 import { RESULTS } from "./content/results";
 import { SOURCE_BY_ID, SOURCES } from "./content/sources";
 import { planSwaps, toCounts, total, validate } from "./deck";
-import type { Card, Provenance } from "./model";
+import type { Card, CardSnapshot, Provenance } from "./model";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ["verified-official", "creator-guide", "community", "ai-analysis", "unverified"];
@@ -30,9 +31,12 @@ function checkProvenance(p: Provenance | undefined, where: string): string[] {
   return errs;
 }
 
+const SNAPSHOT = FULL_RAW as unknown as CardSnapshot;
+
+// findCard reads the lite file, so every check below also proves the content's cards are in it.
 const exists = (name: string) => (findCard(name) ? [] : [`card not in snapshot: ${name}`]);
 
-describe("card snapshot", () => {
+describe("card snapshot (the full file)", () => {
   it("has the shape the app relies on", () => {
     expect(SNAPSHOT.source.type).toBe("official");
     expect(SNAPSHOT.source.url).toMatch(/^https:\/\/playriftbound\.com\//);
