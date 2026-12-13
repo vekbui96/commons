@@ -1,0 +1,561 @@
+/* Riftbound Matchup Companion: layout only, tokens only. Phone first: one column in
+   priority order (summary, threats, sideboard, mulligan, plan, their deck,
+   interactions). Wide screens: two columns, plan on the left, threats and
+   sideboard on the right. Card art carries the game's look; colours are roles. */
+
+.rb {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.rb p {
+  margin: 0;
+}
+
+.rb-intro {
+  max-width: 70ch;
+  font-size: var(--text-md);
+}
+
+.rb-muted {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rb-quick {
+  justify-self: start;
+}
+
+/* Controls: the matchup bar. */
+.rb-controls {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-block: var(--hairline) solid var(--line);
+}
+
+.rb-mydeck {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rb-version {
+  max-width: 100%;
+}
+
+.rb-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.rb-control {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rb-wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* Legend picker. */
+.rb-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rb-picker__current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rb-picker__art {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border-radius: var(--radius);
+  flex: none;
+}
+
+.rb-picker__name {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-picker__panel {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rb-legends {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-block: var(--space-1);
+}
+
+.rb-legend {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rb-legend[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.rb-legend:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .rb-legend:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+.rb-legend img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border-radius: var(--radius-sm);
+}
+
+.rb-legend__name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.rb-legend__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Domain icons (the game's own colour coding). */
+.rb-domains {
+  display: inline-flex;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.rb-domain {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Sections and two-column layout. */
+.rb-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rb-section__head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.rb-h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.rb-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.rb-col {
+  display: contents;
+}
+
+.rb-o1 {
+  order: 1;
+}
+.rb-o2 {
+  order: 2;
+}
+.rb-o3 {
+  order: 3;
+}
+.rb-o4 {
+  order: 4;
+}
+.rb-o5 {
+  order: 5;
+}
+.rb-o6 {
+  order: 6;
+}
+.rb-o7 {
+  order: 7;
+}
+.rb-o8 {
+  order: 8;
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 64rem) {
+  .rb-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+    gap: var(--space-8);
+  }
+
+  .rb-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .rb-wide {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* Notes with their source label. */
+.rb-notes,
+.rb-bullets,
+.rb-sources,
+.rb-swaps,
+.rb-checks,
+.rb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rb-notes {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rb-notes li {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 70ch;
+}
+
+.rb-summary li {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--accent);
+}
+
+.rb-bullets {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+}
+
+.rb-sources {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rb-strategy {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rb-notice {
+  margin: 0;
+}
+
+.rb-prov summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.rb-prov__meta {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.rb-prov__meta div,
+.rb-stats div,
+.rb-glossary div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rb-prov__meta dt,
+.rb-stats dt,
+.rb-glossary dt {
+  color: var(--text-muted);
+  min-width: 7rem;
+}
+
+.rb-prov__meta dd,
+.rb-stats dd,
+.rb-glossary dd {
+  margin: 0;
+}
+
+/* Card rows (threats, sideboard steppers). */
+.rb-list {
+  display: grid;
+}
+
+.rb-threat {
+  border-block-end: var(--hairline) solid var(--line);
+}
+
+.rb-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.rb-row__main {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-row__title {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.rb-row__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rb-costs {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.rb-thumb {
+  flex: none;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.rb-thumb--sm {
+  width: 2.5rem;
+  height: 3.5rem;
+}
+
+.rb-thumb--md {
+  width: 4rem;
+  height: 5.5rem;
+}
+
+.rb-facts {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-3) var(--space-4);
+}
+
+.rb-facts__art img {
+  width: 100%;
+  max-width: 12rem;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.rb-facts__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .rb-facts {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.rb-stats,
+.rb-glossary {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.rb-text {
+  line-height: var(--leading-body);
+}
+
+.rb-sym,
+.rb-kw {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: var(--space-1);
+  padding-inline: var(--space-1);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.rb-kw {
+  font-weight: var(--weight-semibold);
+  background: var(--surface-2);
+}
+
+.rb-note {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--line-strong);
+}
+
+.rb-threats {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Sideboard planner. */
+.rb-sb {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rb-swaps {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rb-sb__cols {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 40rem) {
+  .rb-sb__cols {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.rb-sb__cols > div {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.rb-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  border-block-end: var(--hairline) solid var(--line);
+}
+
+.rb-step.is-changed {
+  background: var(--accent-soft);
+}
+
+.rb-step__ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rb-step__n {
+  min-width: 2rem;
+  text-align: center;
+}
+
+.rb-checks {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rb-check {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.rb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rb-disclosure summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.rb-pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+.rb-foot {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--hairline) solid var(--line);
+}
