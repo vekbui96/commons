@@ -590,7 +590,12 @@ export default function RiftboundApp() {
   }
 
   return (
-    <div className={cx("rb", ctx && "rb--matchup", settings.quick && ctx && "rb--quick")} ref={rootRef}>
+    // The Riftbound theme (dark, gold accent) on this subtree only; the Commons shell keeps its own.
+    <div
+      className={cx("rb", ctx && "rb--matchup", settings.quick && ctx && "rb--quick")}
+      data-theme="riftbound"
+      ref={rootRef}
+    >
       {!ctx && <p className="rb-intro">{INTRO}</p>}
       {!ctx && disclaimer}
       {bar}

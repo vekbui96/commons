@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Toast, useToast } from "@/ui";
 import { findCard } from "./cards";
 import { CardThumb, Costs, Prov } from "./bits";
+import { domainEdge } from "./helpers";
 import { BAN_LIST, FORMAT } from "./content/format";
 import {
   applyAlternative,
@@ -32,7 +33,7 @@ function SwapRows({ counts, sign, label }: { counts: Counts; sign: "+" | "−"; 
           {rows.map(([card, n]) => {
             const c = findCard(card);
             return (
-              <li key={card} className="rb-swaprow">
+              <li key={card} className={`rb-swaprow ${domainEdge(c?.domains ?? [])}`}>
                 {c ? <CardThumb card={c} /> : <span className="rb-thumb rb-thumb--sm" aria-hidden="true" />}
                 <span className="num rb-swaprow__n">
                   {sign}

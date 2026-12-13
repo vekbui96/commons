@@ -8,13 +8,37 @@ import { formatDate } from "./helpers";
 import type { Card, Provenance } from "./model";
 import { SOURCE_TYPE_LABEL, STATUS_LABEL } from "./parts";
 
+/** AI analysis is dashed and unverified is outlined, so they read apart from sourced advice at a glance. */
 const TONE: Record<Provenance["status"], string> = {
   "verified-official": "ui-badge--ok",
   "creator-guide": "",
   community: "",
-  "ai-analysis": "ui-badge--warn",
-  unverified: "ui-badge--warn",
+  "ai-analysis": "ui-badge--dashed ui-badge--warn",
+  unverified: "ui-badge--outline ui-badge--warn",
 };
+
+/** Full class names, so the style guard can see every ui-* class used. */
+const DOMAIN_BADGE: Record<string, string> = {
+  fury: "ui-badge--domain-fury",
+  calm: "ui-badge--domain-calm",
+  mind: "ui-badge--domain-mind",
+  body: "ui-badge--domain-body",
+  chaos: "ui-badge--domain-chaos",
+  order: "ui-badge--domain-order",
+};
+
+export function DomainBadges({ domains }: { domains: string[] }) {
+  if (!domains.length) return <span className="rb-muted">Domain not listed in the official data</span>;
+  return (
+    <span className="rb-badges">
+      {domains.map((d) => (
+        <span key={d} className={cx("ui-badge ui-badge--sm", DOMAIN_BADGE[d] ?? "ui-badge--neutral")}>
+          {DOMAIN_NAMES[d] ?? d}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function StatusBadge({ status }: { status: Provenance["status"] }) {
   return <span className={cx("ui-badge ui-badge--sm", TONE[status])}>{STATUS_LABEL[status]}</span>;
@@ -260,18 +284,17 @@ export function CardArt({ card }: { card: Card }) {
 /** The card itself: art thumb (opens the full card), type line, official text, keywords, timing. */
 export function CardFacts({ card, children }: { card: Card; children?: ReactNode }) {
   const kws = keywordsOf(card);
-  const domains = card.domains.length
-    ? card.domains.map((d) => DOMAIN_NAMES[d] ?? d).join(", ")
-    : "Domain not listed in the official data";
+
   return (
     <div className="rb-facts">
       <CardArt card={card} />
       <div className="rb-facts__body">
         <p className="rb-muted">
           {typeLine(card)}
-          {card.typeFrom === "image-alt-text" && " (from the official image text)"} · {domains}
+          {card.typeFrom === "image-alt-text" && " (from the official image text)"}
           {card.might !== null && ` · ${card.might} Might`} · <span className="num">{card.id}</span>
         </p>
+        <DomainBadges domains={card.domains} />
         <CardText text={card.text} />
         {kws.length > 0 && (
           <dl className="rb-glossary">

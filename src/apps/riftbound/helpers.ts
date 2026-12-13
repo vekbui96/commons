@@ -24,3 +24,11 @@ export function answersIn(
     sideboard: !main.has(a.card),
   }));
 }
+
+const DOMAINS = new Set(["fury", "calm", "mind", "body", "chaos", "order"]);
+
+/** Row classes for the game's domain colour on a card's first domain (colourless stays neutral). */
+export function domainEdge(domains: string[]): string {
+  const d = domains.find((x) => DOMAINS.has(x));
+  return d ? `rb-edge rb-edge--${d}` : "rb-edge";
+}

@@ -251,6 +251,22 @@ describe("Riftbound Matchup Companion", { timeout: 20_000 }, () => {
     expect(within(nav).queryByRole("button", { name: "Plan" })).toBeNull();
   });
 
+  it("wears the Riftbound theme on its own subtree, with threat, domain and AI tones", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<RiftboundApp />);
+    expect(container.querySelector(".rb")).toHaveAttribute("data-theme", "riftbound");
+    await pick(user, "Kai'Sa, Daughter of the Void");
+    const top = within(screen.getByRole("list", { name: "Threats" })).getAllByRole("listitem")[0]!;
+    expect(within(top).getByText("Critical")).toHaveClass("ui-badge--threat-critical");
+    expect(top).toHaveClass("rb-edge");
+    expect(
+      top.querySelector(".ui-badge--domain-fury, .ui-badge--domain-mind, .ui-badge--domain-chaos"),
+    ).not.toBeNull();
+    const aiBadges = screen.getAllByText("AI analysis").filter((el) => el.classList.contains("ui-badge"));
+    expect(aiBadges.length).toBeGreaterThan(0);
+    for (const ai of aiBadges) expect(ai).toHaveClass("ui-badge--dashed");
+  });
+
   it("makes no network requests of its own", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const user = userEvent.setup();
