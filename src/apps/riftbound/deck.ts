@@ -251,3 +251,11 @@ export function exportList(deck: DeckVersion, result: Result): string {
 }
 
 export const swapList = (m: Counts): Swap[] => [...m].map(([card, qty]) => ({ card, qty }));
+
+/** "+1 Hush · +2 Akali, Silent · −2 Fiora, Victorious": the swaps on one line. */
+export function swapLine(sw: Swaps): string {
+  return [
+    ...[...sw.ins].filter(([, n]) => n > 0).map(([c, n]) => `+${n} ${c}`),
+    ...[...sw.outs].filter(([, n]) => n > 0).map(([c, n]) => `−${n} ${c}`),
+  ].join(" · ");
+}

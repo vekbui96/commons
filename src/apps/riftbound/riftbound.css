@@ -31,36 +31,108 @@
   white-space: nowrap;
 }
 
-.rb-quick {
-  justify-self: start;
+.rb-disclaimer {
+  margin-block-start: calc(-1 * var(--space-3));
 }
 
-/* Controls: the matchup bar. */
-.rb-controls {
+/* The matchup bar: opponent, Full/Quick, turn order, game. Sticky once a legend is picked. */
+.rb-bar {
   display: grid;
-  gap: var(--space-4);
-  padding-block: var(--space-4);
-  border-block: var(--hairline) solid var(--line);
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: var(--hairline) solid var(--line);
+  background: var(--bg);
+}
+
+.rb-bar.is-sticky {
+  position: sticky;
+  /* 1px under the header edge, so no content line shows between the two. */
+  top: calc(var(--rb-head, 0px) - 1px);
+  z-index: 5;
+}
+
+/* Focus moving down the page must not land under the bar. */
+.rb :is(a, button, summary, input, select, [tabindex]) {
+  scroll-margin-top: var(--rb-bar, 0px);
+}
+
+.rb-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rb-bar__row--start {
+  justify-content: flex-start;
+}
+
+.rb-opp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rb-opp:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.rb-opp__art {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.rb-opp__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+.rb-opp__text {
+  display: grid;
+  min-width: 0;
+}
+
+.rb-opp__name {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-opp__action {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  text-decoration: underline;
 }
 
 .rb-mydeck {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
-.rb-version {
-  max-width: 100%;
-}
-
-.rb-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
-.rb-control {
-  display: grid;
-  gap: var(--space-1);
+.rb-start {
+  justify-self: start;
 }
 
 .rb-wrap {
@@ -69,33 +141,6 @@
 }
 
 /* Legend picker. */
-.rb-picker {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.rb-picker__current {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.rb-picker__art {
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: cover;
-  object-position: 50% 18%;
-  border-radius: var(--radius);
-  flex: none;
-}
-
-.rb-picker__name {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-}
-
 .rb-picker__panel {
   display: grid;
   gap: var(--space-2);
@@ -144,13 +189,21 @@
   }
 }
 
-.rb-legend img {
-  width: 100%;
-  height: auto;
+/* Fixed box with a fill, so nothing shifts while the art loads. */
+.rb-legend__art {
+  display: block;
   aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.rb-legend__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
-  border-radius: var(--radius-sm);
 }
 
 .rb-legend__name {
@@ -479,14 +532,70 @@
   gap: var(--space-1);
 }
 
+.rb-swapsum,
+.rb-swapsum__head,
+.rb-checksum,
+.rb-editor,
+.rb-more {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rb-swapsum {
+  gap: var(--space-3);
+}
+
+.rb-swaprow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.rb-swaprow__n {
+  min-width: 1.5rem;
+  font-weight: var(--weight-semibold);
+}
+
+.rb-editor {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--hairline) solid var(--line);
+}
+
+.rb-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rb-alts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rb-alts li {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .rb-sb__cols {
   display: grid;
   gap: var(--space-5);
 }
 
+.rb-sb__cols--fixed {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
 @media (min-width: 40rem) {
   .rb-sb__cols {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -553,9 +662,4 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   white-space: pre-wrap;
-}
-
-.rb-foot {
-  padding-block-start: var(--space-4);
-  border-block-start: var(--hairline) solid var(--line);
 }

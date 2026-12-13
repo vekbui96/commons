@@ -265,7 +265,9 @@ export function Section({
   return (
     <section className="rb-section" aria-labelledby={`rb-${id}`} id={`rb-sec-${id}`}>
       <div className="rb-section__head">
-        <h2 id={`rb-${id}`}>{title}</h2>
+        <h2 id={`rb-${id}`} tabIndex={-1}>
+          {title}
+        </h2>
         {aside}
       </div>
       {children}
