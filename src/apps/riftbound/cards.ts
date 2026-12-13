@@ -1,8 +1,19 @@
 import type { Card, CardSnapshot } from "./model";
-import raw from "./data/cards.json";
+import raw from "./data/cards.lite.json";
 
-/** The official card snapshot (scripts/riftbound-cards.mjs). */
+/**
+ * The cards the app needs up front: legends and their kits, every card the content names,
+ * and the glossary's reminder cards (scripts/riftbound-lite.mjs, from the official
+ * snapshot by scripts/riftbound-cards.mjs). About 300 of the 1,400 cards.
+ */
 export const SNAPSHOT = raw as unknown as CardSnapshot;
+
+/**
+ * The whole official snapshot, fetched as a separate module only when something needs a
+ * card outside the lite file (no current view does; Phase 2 features will).
+ */
+export const loadAllCards = (): Promise<CardSnapshot> =>
+  import("./data/cards.json").then((m) => m.default as unknown as CardSnapshot);
 
 const BY_NAME = new Map(SNAPSHOT.cards.map((c) => [c.name, c]));
 
