@@ -27,7 +27,7 @@
     "verify": "npm run format:check && npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
-    "@vekbui96/design-system": "github:vekbui96/design-system#v1.0.0",
+    "@vekbui96/design-system": "github:vekbui96/design-system#v1.1.0",
     "marked": "18.2.1",
     "mermaid": "12.3.0",
     "modern-screenshot": "4.7.0",

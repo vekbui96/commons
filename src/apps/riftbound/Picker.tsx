@@ -18,16 +18,20 @@ function ordered(): Card[] {
   return [...LEGENDS].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
-export function LegendPicker({
+/** The search and the legend tiles. The current opponent is shown in the matchup bar. */
+export function LegendPanel({
+  id,
   selected,
   exclude,
+  autoFocus,
   onPick,
 }: {
+  id: string;
   selected: Card | null;
   exclude: string;
+  autoFocus?: boolean;
   onPick: (name: string) => void;
 }) {
-  const [open, setOpen] = useState(selected === null);
   const [q, setQ] = useState("");
   const searchId = useId();
   const all = useMemo(ordered, []);
@@ -43,85 +47,51 @@ export function LegendPicker({
   );
 
   return (
-    <div className="rb-picker">
-      <div className="rb-picker__current">
-        {selected ? (
-          <>
-            {selected.image && (
-              <img className="rb-picker__art" src={selected.image} alt="" width={56} height={56} />
-            )}
-            <div className="rb-picker__name">
-              <span className="rb-muted">Opponent</span>
-              <strong>{selected.name}</strong>
-              <DomainIcons domains={selected.domains} />
-            </div>
-          </>
-        ) : (
-          <div className="rb-picker__name">
-            <span className="rb-muted">Opponent</span>
-            <strong>Choose their legend</strong>
-          </div>
-        )}
-        <button
-          type="button"
-          className="ui-button ui-button--secondary"
-          aria-expanded={open}
-          aria-controls={`${searchId}-list`}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "Close" : "Change"}
-        </button>
-      </div>
-
-      {open && (
-        <div className="rb-picker__panel">
-          <label className="ui-field__label" htmlFor={searchId}>
-            Search legends
-          </label>
-          <Input
-            id={searchId}
-            type="search"
-            value={q}
-            placeholder="Name, champion or domain"
-            autoComplete="off"
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <ul className="rb-legends" id={`${searchId}-list`} aria-label="Legends">
-            {shown.map((c) => {
-              const r = resultFor(c);
-              return (
-                <li key={c.name}>
-                  <button
-                    type="button"
-                    className="rb-legend"
-                    aria-pressed={selected?.name === c.name}
-                    onClick={() => {
-                      onPick(c.name);
-                      setOpen(false);
-                      setQ("");
-                    }}
-                  >
-                    {c.image && (
-                      <img src={c.image} alt="" loading="lazy" decoding="async" width={72} height={72} />
-                    )}
-                    <span className="rb-legend__name">{c.name}</span>
-                    <span className="rb-legend__meta">
-                      <DomainIcons domains={c.domains} />
-                      {r && (
-                        <span className="ui-badge ui-badge--sm">
-                          {r.result.tier === "Watch" ? "Watch" : `${r.result.tier} tier`}
-                        </span>
-                      )}
-                      {noted.has(c.name) && <span className="ui-badge ui-badge--sm ui-badge--ok">Notes</span>}
+    <div className="rb-picker__panel" id={id}>
+      <label className="ui-field__label" htmlFor={searchId}>
+        Search legends
+      </label>
+      <Input
+        id={searchId}
+        type="search"
+        value={q}
+        placeholder="Name, champion or domain"
+        autoComplete="off"
+        autoFocus={autoFocus}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      <ul className="rb-legends" aria-label="Legends">
+        {shown.map((c) => {
+          const r = resultFor(c);
+          return (
+            <li key={c.name}>
+              <button
+                type="button"
+                className="rb-legend"
+                aria-pressed={selected?.name === c.name}
+                onClick={() => onPick(c.name)}
+              >
+                <span className="rb-legend__art">
+                  {c.image && (
+                    <img src={c.image} alt="" loading="lazy" decoding="async" width={72} height={72} />
+                  )}
+                </span>
+                <span className="rb-legend__name">{c.name}</span>
+                <span className="rb-legend__meta">
+                  <DomainIcons domains={c.domains} />
+                  {r && (
+                    <span className="ui-badge ui-badge--sm">
+                      {r.result.tier === "Watch" ? "Watch" : `${r.result.tier} tier`}
                     </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {shown.length === 0 && <p className="rb-muted">No legend matches "{q}".</p>}
-        </div>
-      )}
+                  )}
+                  {noted.has(c.name) && <span className="ui-badge ui-badge--sm ui-badge--ok">Notes</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length === 0 && <p className="rb-muted">No legend matches "{q}".</p>}
     </div>
   );
 }
