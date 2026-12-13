@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { findCard, legendKit, LEGENDS, SNAPSHOT, typeLine } from "./cards";
+import { cx } from "@/ui";
 import { Prov, Section, StatusBadge } from "./bits";
 import { formatDate } from "./helpers";
 import { DECK_VERSIONS, DECKS, SHEN_INTERACTIONS, SHEN_V1, SHEN_V2 } from "./content/decks";
@@ -144,8 +145,10 @@ function useCurrentSection(ids: string[]): string | null {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const bar = document.querySelector(".rb-bar");
-      const line = (bar?.getBoundingClientRect().bottom ?? 0) + 24;
+      const root = document.querySelector<HTMLElement>(".rb");
+      const head = document.querySelector(".ui-header")?.getBoundingClientRect().bottom ?? 0;
+      const bar = root?.querySelector(".rb-bar");
+      const line = (barAbove(root) ? (bar?.getBoundingClientRect().bottom ?? head) : head) + 24;
       let hit: string | null = null;
       let best = -Infinity;
       for (const id of list) {
@@ -170,15 +173,21 @@ function useCurrentSection(ids: string[]): string | null {
   return current;
 }
 
+/** True when the sticky bar sits above the content (phone); false when it is the side rail. */
+function barAbove(root: HTMLElement | null | undefined): boolean {
+  const bar = root?.querySelector(".rb-bar.is-sticky");
+  const main = root?.querySelector(".rb-main");
+  if (!bar || !main) return false;
+  return bar.getBoundingClientRect().right > main.getBoundingClientRect().left;
+}
+
 /** Scroll a section's heading to just under the sticky header and bar. */
 function scrollToSection(id: string, focus = false) {
   const sec = document.getElementById(`rb-sec-${id}`);
   if (!sec) return;
   const root = sec.closest<HTMLElement>(".rb");
   const css = root ? getComputedStyle(root) : null;
-  const sticky = root?.querySelector(".rb-bar.is-sticky")
-    ? parseFloat(css?.getPropertyValue("--rb-bar") || "0")
-    : 0;
+  const sticky = barAbove(root) ? parseFloat(css?.getPropertyValue("--rb-bar") || "0") : 0;
   const offset = parseFloat(css?.getPropertyValue("--rb-head") || "0") + sticky + 12;
   const top = sec.getBoundingClientRect().top + window.scrollY - offset;
   window.scrollTo({ top: Math.max(0, top) });
@@ -268,6 +277,8 @@ export default function RiftboundApp() {
       }}
       game={settings.game}
       onGame={setGame}
+      deckLabel={`${deckInfo.name}: ${deck.label}`}
+      onDeck={() => scrollToSection("deck", true)}
       sections={jumps}
       current={current}
       onJump={(id) => scrollToSection(id, true)}
@@ -579,13 +590,15 @@ export default function RiftboundApp() {
   }
 
   return (
-    <div className={settings.quick && ctx ? "rb rb--quick" : "rb"} ref={rootRef}>
+    <div className={cx("rb", ctx && "rb--matchup", settings.quick && ctx && "rb--quick")} ref={rootRef}>
       {!ctx && <p className="rb-intro">{INTRO}</p>}
       {!ctx && disclaimer}
       {bar}
-      {ctx && disclaimer}
-      {panel}
-      {content}
+      <div className="rb-main">
+        {ctx && disclaimer}
+        {panel}
+        {content}
+      </div>
     </div>
   );
 }
