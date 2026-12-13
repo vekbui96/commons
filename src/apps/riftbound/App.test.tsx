@@ -33,9 +33,9 @@ describe("Riftbound Matchup Companion", { timeout: 20_000 }, () => {
     expect(within(list).getAllByRole("button")).toHaveLength(1);
     await pick(user, "Kai'Sa, Daughter of the Void");
     expect(screen.getByRole("heading", { name: "What I need to know" })).toBeInTheDocument();
-    const summary = screen.getByRole("list", { name: "Summary" });
-    expect(within(summary).getByText(/S tier after the bans/)).toBeInTheDocument();
-    expect(within(summary).getByText(/Not a Shen matchup rate/)).toBeInTheDocument();
+    // The field-wide tier is a chip; its sentence and source sit in the chip's disclosure.
+    expect(screen.getByText("S tier (whole field)")).toBeInTheDocument();
+    expect(screen.getByText(/S tier after the bans/)).toHaveTextContent(/Not a Shen matchup rate/);
     const threats = screen.getByRole("list", { name: "Threats" });
     expect(within(threats).getAllByRole("listitem")[0]).toHaveTextContent("Icathian Rain, Kai'Sa");
     expect(screen.getByText(/Difficulty:/)).toHaveTextContent("Not rated");
@@ -205,6 +205,50 @@ describe("Riftbound Matchup Companion", { timeout: 20_000 }, () => {
     // The intro shows only before a pick; the deck version moved to the deck section.
     expect(screen.queryByText(/Pick the legend you are facing/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Deck version")).toBeInTheDocument();
+  });
+
+  it("keeps the summary to one line per bullet, each with its source chip, and no repeats of the threats", async () => {
+    const user = userEvent.setup();
+    render(<RiftboundApp />);
+    await pick(user, "Kai'Sa, Daughter of the Void");
+    const items = within(screen.getByRole("list", { name: "Summary" })).getAllByRole("listitem");
+    for (const li of items) {
+      if (/Game 1: no sideboarding/.test(li.textContent ?? "")) continue;
+      expect(li.querySelector("details.rb-prov"), li.textContent ?? "").not.toBeNull();
+    }
+    // "Watch for" lines about the top three threats are shown by the threat rows instead.
+    expect(
+      within(screen.getByRole("list", { name: "Summary" })).queryByText(/^Watch for Icathian Rain/),
+    ).toBeNull();
+    const top = within(screen.getByRole("list", { name: "Threats" })).getAllByRole("listitem")[0]!;
+    expect(top.querySelector(".rb-row__why")).toHaveTextContent(/Six times 2 damage/);
+  });
+
+  it("threat rows say why, mark the level in text, read costs out, and put the advice before the card", async () => {
+    const user = userEvent.setup();
+    render(<RiftboundApp />);
+    await pick(user, "Kai'Sa, Daughter of the Void");
+    const top = within(screen.getByRole("list", { name: "Threats" })).getAllByRole("listitem")[0]!;
+    expect(within(top).getByText("Critical")).toHaveTextContent("Critical ▲▲");
+    expect(within(top).getByText("7 energy, 3 power")).toBeInTheDocument();
+    const text = top.textContent ?? "";
+    expect(text.indexOf("Play around it")).toBeLessThan(text.indexOf("They need"));
+    expect(text.indexOf("My answers")).toBeLessThan(text.indexOf("When:"));
+    expect(
+      within(top).getByRole("button", { name: "Show the Icathian Rain, Kai'Sa card" }),
+    ).toBeInTheDocument();
+  });
+
+  it("jump links move to a section and focus its heading", async () => {
+    const user = userEvent.setup();
+    render(<RiftboundApp />);
+    await pick(user, "Vex, Gloomist");
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    await user.click(within(nav).getByRole("button", { name: "Sideboard" }));
+    expect(window.scrollTo).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Sideboard" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Quick" }));
+    expect(within(nav).queryByRole("button", { name: "Plan" })).toBeNull();
   });
 
   it("makes no network requests of its own", async () => {

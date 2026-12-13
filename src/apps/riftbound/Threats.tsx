@@ -4,7 +4,7 @@ import { answersIn } from "./helpers";
 import { CardFacts, CardThumb, Costs, DomainIcons, Prov } from "./bits";
 import type { DeckVersion } from "./model";
 import { LEVEL_LABEL, PRIORITY_LABEL } from "./parts";
-import type { Threat } from "./view";
+import { short, type Threat } from "./view";
 
 const ORIGIN_LABEL = {
   kit: "Only this legend plays it",
@@ -12,45 +12,36 @@ const ORIGIN_LABEL = {
   legend: "Their legend",
 } as const;
 
-export function ThreatRow({ t, deck }: { t: Threat; deck: DeckVersion }) {
+/** A text marker so Critical and High differ without colour. */
+const LEVEL_MARK = { critical: " ▲▲", high: " ▲", medium: "", low: "" } as const;
+
+export function ThreatRow({ t, deck, eager }: { t: Threat; deck: DeckVersion; eager?: boolean }) {
   const answers = answersIn(t.card, deck);
   return (
     <li className="rb-threat">
       <details>
         <summary className="rb-row">
-          <CardThumb card={t.card} />
+          <CardThumb card={t.card} eager={eager} />
           <span className="rb-row__main">
             <span className="rb-row__title">{t.card.name}</span>
             <span className="rb-row__sub">
               <DomainIcons domains={t.card.domains} />
               <Costs card={t.card} />
             </span>
+            <span className="rb-row__why">{t.note ? short(t.note.why) : ORIGIN_LABEL[t.origin]}</span>
           </span>
           {t.note ? (
             <span
               className={`ui-badge ui-badge--sm${t.note.level === "critical" || t.note.level === "high" ? " ui-badge--danger" : ""}`}
             >
               {LEVEL_LABEL[t.note.level]}
+              <span aria-hidden="true">{LEVEL_MARK[t.note.level]}</span>
             </span>
           ) : (
             <span className="ui-badge ui-badge--sm">Not rated</span>
           )}
         </summary>
-        <CardFacts card={t.card}>
-          <dl className="rb-stats">
-            <div>
-              <dt>Why it's here</dt>
-              <dd>{ORIGIN_LABEL[t.origin]}</dd>
-            </div>
-            <div>
-              <dt>They need</dt>
-              <dd>{resourcesNeeded(t.card)}</dd>
-            </div>
-            <div>
-              <dt>Copies in lists</dt>
-              <dd>Not tracked yet</dd>
-            </div>
-          </dl>
+        <div className="rb-threat__body">
           {t.note ? (
             <div className="rb-note">
               <p>
@@ -59,10 +50,10 @@ export function ThreatRow({ t, deck }: { t: Threat; deck: DeckVersion }) {
               <p>
                 <strong>Play around it:</strong> {t.note.playAround}
               </p>
-              <p>
-                <strong>Priority:</strong> {PRIORITY_LABEL[t.note.priority]}.
-              </p>
-              <Prov p={t.note.provenance} />
+              <div>
+                <strong>Priority:</strong> {PRIORITY_LABEL[t.note.priority]}.{" "}
+                <Prov p={t.note.provenance} inline />
+              </div>
             </div>
           ) : (
             <p className="rb-muted">No threat rating yet: no source covers this card in this matchup.</p>
@@ -84,7 +75,13 @@ export function ThreatRow({ t, deck }: { t: Threat; deck: DeckVersion }) {
               Matched by rules written from each answer's card text. Always read both cards.
             </p>
           </div>
-        </CardFacts>
+          <CardFacts card={t.card}>
+            <p>
+              <strong>They need:</strong> {resourcesNeeded(t.card)}.{" "}
+              <span className="rb-muted">{ORIGIN_LABEL[t.origin]}. Copies in lists: not tracked yet.</span>
+            </p>
+          </CardFacts>
+        </div>
       </details>
     </li>
   );
@@ -99,7 +96,7 @@ export function ThreatLibrary({ list, deck, limit }: { list: Threat[]; deck: Dec
   return (
     <div className="rb-threats">
       {!limit && (
-        <div className="ui-segmented" role="group" aria-label="Threat order">
+        <div className="ui-segmented ui-segmented--lg" role="group" aria-label="Threat order">
           <button
             type="button"
             className="ui-segmented__option"
@@ -131,8 +128,8 @@ export function ThreatLibrary({ list, deck, limit }: { list: Threat[]; deck: Dec
         ))
       ) : (
         <ul className="rb-list" aria-label="Threats">
-          {shown.map((t) => (
-            <ThreatRow key={t.card.name} t={t} deck={deck} />
+          {shown.map((t, i) => (
+            <ThreatRow key={t.card.name} t={t} deck={deck} eager={i < 3} />
           ))}
         </ul>
       )}

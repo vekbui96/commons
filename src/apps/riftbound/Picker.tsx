@@ -33,6 +33,10 @@ export function LegendPanel({
   onPick: (name: string) => void;
 }) {
   const [q, setQ] = useState("");
+  // Busy until the first screenful of art has arrived (or failed).
+  const FIRST = 6;
+  const [arrived, setArrived] = useState(0);
+  const settle = (i: number) => i < FIRST && setArrived((n) => n + 1);
   const searchId = useId();
   const all = useMemo(ordered, []);
   const noted = useMemo(() => new Set(MATCHUPS.map((m) => m.enemyLegend)), []);
@@ -60,8 +64,8 @@ export function LegendPanel({
         autoFocus={autoFocus}
         onChange={(e) => setQ(e.target.value)}
       />
-      <ul className="rb-legends" aria-label="Legends">
-        {shown.map((c) => {
+      <ul className="rb-legends" aria-label="Legends" aria-busy={arrived < Math.min(FIRST, shown.length)}>
+        {shown.map((c, i) => {
           const r = resultFor(c);
           return (
             <li key={c.name}>
@@ -73,7 +77,16 @@ export function LegendPanel({
               >
                 <span className="rb-legend__art">
                   {c.image && (
-                    <img src={c.image} alt="" loading="lazy" decoding="async" width={72} height={72} />
+                    <img
+                      src={c.image}
+                      alt=""
+                      loading={i < FIRST ? "eager" : "lazy"}
+                      decoding="async"
+                      width={72}
+                      height={72}
+                      onLoad={() => settle(i)}
+                      onError={() => settle(i)}
+                    />
                   )}
                 </span>
                 <span className="rb-legend__name">{c.name}</span>

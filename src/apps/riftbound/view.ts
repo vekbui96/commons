@@ -36,6 +36,9 @@ export interface Threat {
 export interface Bullet {
   text: string;
   provenance?: Provenance;
+  /** "tier": the field-wide tier line (shown as a chip); "threat": a "Watch for" line about `card`. */
+  kind?: "tier" | "threat";
+  card?: string;
 }
 
 export const matchupFor = (deck: DeckVersion, legend: Card): Matchup | undefined =>
@@ -103,7 +106,8 @@ export function plansFor(ctx: Context, m: Matchup | undefined): SideboardPlan[] 
   return mine.filter((p) => score(p) < 2).sort((a, b) => score(a) - score(b));
 }
 
-const short = (s: string) => {
+/** The first sentence, at most 140 characters. */
+export const short = (s: string) => {
   const first = s.split(/(?<=\.)\s/)[0] ?? s;
   return first.length > 140 ? `${first.slice(0, 137)}...` : first;
 };
@@ -121,6 +125,7 @@ export function summary(ctx: Context, m: Matchup | undefined): Bullet[] {
     out.push({
       text: `${champ} is ${meta.result.tier === "Watch" ? "on the watch list" : `${meta.result.tier} tier`} after the bans: ${meta.result.matchWinPct}% match wins against the whole field (${meta.result.decks} decks, ${meta.events.join(" and ")}). Not a Shen matchup rate.`,
       provenance: tournament(src?.id ?? meta.sourceId),
+      kind: "tier",
     });
   }
 
@@ -132,7 +137,12 @@ export function summary(ctx: Context, m: Matchup | undefined): Bullet[] {
     .filter((t) => t.note && LEVEL_RANK[t.note.level] <= 1)
     .slice(0, 2);
   for (const t of top)
-    out.push({ text: `Watch for ${t.card.name}: ${short(t.note!.why)}`, provenance: t.note!.provenance });
+    out.push({
+      text: `Watch for ${t.card.name}: ${short(t.note!.why)}`,
+      provenance: t.note!.provenance,
+      kind: "threat",
+      card: t.card.name,
+    });
 
   if (ctx.game === 1) {
     out.push({ text: "Game 1: no sideboarding. Plan your game 2 swaps between games." });
@@ -150,4 +160,16 @@ export function summary(ctx: Context, m: Matchup | undefined): Bullet[] {
   if (!m)
     out.push({ text: `No matchup notes for ${champ} yet. The threats below come from the card data only.` });
   return out.slice(0, 6);
+}
+
+/**
+ * The summary as the page shows it: the tier line moves to a chip, and "Watch for" lines
+ * are dropped when that card is among the threats listed right below. Wording is unchanged.
+ */
+export function condense(bullets: Bullet[], shownThreats: Threat[]): { tier?: Bullet; lines: Bullet[] } {
+  const shown = new Set(shownThreats.map((t) => t.card.name));
+  return {
+    tier: bullets.find((b) => b.kind === "tier"),
+    lines: bullets.filter((b) => b.kind !== "tier" && !(b.kind === "threat" && b.card && shown.has(b.card))),
+  };
 }
