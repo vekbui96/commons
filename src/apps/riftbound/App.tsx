@@ -186,9 +186,11 @@ function scrollToSection(id: string, focus = false) {
   const sec = document.getElementById(`rb-sec-${id}`);
   if (!sec) return;
   const root = sec.closest<HTMLElement>(".rb");
-  const css = root ? getComputedStyle(root) : null;
-  const sticky = barAbove(root) ? parseFloat(css?.getPropertyValue("--rb-bar") || "0") : 0;
-  const offset = parseFloat(css?.getPropertyValue("--rb-head") || "0") + sticky + 12;
+  // Measured now, not from the CSS variables: right after a pick the bar has just grown
+  // (jump links) and the ResizeObserver has not reported it yet.
+  const head = document.querySelector(".ui-header")?.getBoundingClientRect().height ?? 0;
+  const sticky = barAbove(root) ? (root?.querySelector(".rb-bar")?.getBoundingClientRect().height ?? 0) : 0;
+  const offset = head + sticky + 12;
   const top = sec.getBoundingClientRect().top + window.scrollY - offset;
   window.scrollTo({ top: Math.max(0, top) });
   if (focus) document.getElementById(`rb-${id}`)?.focus({ preventScroll: true });
