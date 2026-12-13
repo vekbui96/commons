@@ -152,6 +152,10 @@ if ($LoopControls.Warn) { Write-Log "loop controls: $($LoopControls.Warn)" 'WARN
 
 if ($SelfTest) {
     Write-Log "selftest: elevated=$(Test-IsElevated) (run this from a NORMAL PowerShell to prove the non-elevated trigger)"
+    # Kit 1.3.0: the reduced token must not read the protected secret files (lib.ps1 $script:ReducedTokenDenyRead).
+    $denyRead = Test-ReducedTokenDenyRead
+    Write-Log "selftest: $($denyRead.Line)" $(if ($denyRead.Ok) { 'INFO' } else { 'ERROR' })
+    if (-not $denyRead.Ok) { Write-Output "SELFTEST FAILED reduced token can read a protected file: $($denyRead.Line) (fix: homelab hosts\server-pc\protect-docker-host-key.ps1 -Apply)"; exit 1 }
     if (-not $script:ServerEnabled) { Write-Output 'SELFTEST OK (no server: nothing elevated to test)'; exit 0 }
     $stale = Get-StaleElevatedFiles -ScriptsDir $ScriptsDir
     if ($stale.Count -gt 0) { Write-Log "elevated copy differs from this checkout: $($stale -join ', ')" 'WARN' }
