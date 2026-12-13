@@ -13,6 +13,8 @@ test-results
 
 # server data (SQLite) — never commit
 data/
+# Public card snapshot (Riot's official gallery text, no images): source, not server data.
+!src/apps/riftbound/data/
 *.db
 *.db-shm
 *.db-wal
