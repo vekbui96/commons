@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router";
 import { PROFILE_STORAGE_KEY } from "./storage";
 import type { ProfilesConfig } from "./types";
 import { ProfileProvider, useProfile, type ProfileState } from "./useProfile";
 
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const config: ProfilesConfig = {
   version: 1,
   guest: { apps: ["portfolio"] },
@@ -30,7 +29,7 @@ function Probe() {
 
 function renderAt(path = "/", { enabled = true }: { enabled?: boolean } = {}) {
   return render(
-    <MemoryRouter initialEntries={[path]} future={future}>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileProvider config={config} available={available} enabled={enabled}>
         <Probe />
       </ProfileProvider>

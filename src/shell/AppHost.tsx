@@ -1,5 +1,5 @@
 import { Suspense, useMemo } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router";
 import { findInternalApp } from "@/registry/registry";
 import { useProfile } from "@/profiles/useProfile";
 import { AppShell } from "@/ui";

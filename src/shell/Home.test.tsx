@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppRoutes } from "./AppRoutes";
 import { AppHost } from "./AppHost";
 import { Home } from "./Home";
@@ -11,8 +11,6 @@ import { defineTab, type PanelViewProps, type TabDefinition } from "@/tabs/types
 import { ProfileProvider } from "@/profiles/useProfile";
 import { PROFILE_STORAGE_KEY } from "@/profiles/storage";
 import { setListEnd } from "@/ui";
-
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
 function Where() {
   const location = useLocation();
@@ -31,7 +29,7 @@ function Where() {
 function renderAt(path: string, { profile }: { profile?: string } = {}) {
   if (profile) localStorage.setItem(PROFILE_STORAGE_KEY, profile);
   return render(
-    <MemoryRouter initialEntries={[path]} future={future}>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileProvider>
         <AppRoutes />
         <Where />
@@ -43,7 +41,7 @@ function renderAt(path: string, { profile }: { profile?: string } = {}) {
 /** A private-site homepage with given tabs and apps, plus the app route. */
 function renderSite(path: string, tabs: TabDefinition[], apps: RegisteredApp[] = listedApps()) {
   return render(
-    <MemoryRouter initialEntries={[path]} future={future}>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileProvider enabled={false}>
         <Routes>
           <Route path="/" element={<Home tabs={tabs} apps={apps} />} />

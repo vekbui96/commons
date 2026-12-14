@@ -1,18 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { ProfileProvider } from "@/profiles/useProfile";
 import { PROFILE_STORAGE_KEY } from "@/profiles/storage";
 import { defineTab } from "@/tabs/types";
 import { availableTabs } from "@/tabs/registry";
 import { Home } from "./Home";
 
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
-
 function renderHome(tabs = availableTabs()) {
   return render(
-    <MemoryRouter initialEntries={["/"]} future={future}>
+    <MemoryRouter initialEntries={["/"]}>
       <ProfileProvider>
         <Routes>
           <Route path="/" element={<Home tabs={tabs} />} />

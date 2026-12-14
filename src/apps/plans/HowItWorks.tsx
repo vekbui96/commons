@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Button, Select } from "@/ui";
 import { connectionsOf, edgeForStep, groupNodes, KIND_LABEL, longDate } from "./model";
 import type { MapEdge, SystemMap } from "./types";

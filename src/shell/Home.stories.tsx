@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router";
 import { SAMPLE_APPS, SAMPLE_TABS } from "@/storybook/fixtures";
 import { Home, type HomeProps } from "./Home";
 

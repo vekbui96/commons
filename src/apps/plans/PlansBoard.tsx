@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { filterPlans, longDate, STATUS_LABEL, statusTone, type StatusFilter } from "./model";
 import { STATUSES, type PlanSummary, type StatusCounts } from "./types";
 

@@ -1,5 +1,5 @@
 import type { Decorator, Preview } from "@storybook/react-vite";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 // The same design system files as src/styles/design-system.ts + src/ui/index.ts.
 import "@vekbui96/design-system/fonts/commons.css";
 import "@vekbui96/design-system/tokens.css";
@@ -18,11 +18,7 @@ const withTheme: Decorator = (Story, context) => {
 const withRouter: Decorator = (Story, context) => {
   const route = typeof context.parameters.route === "string" ? context.parameters.route : "/";
   return (
-    <MemoryRouter
-      key={route}
-      initialEntries={[route]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter key={route} initialEntries={[route]}>
       <Story />
     </MemoryRouter>
   );

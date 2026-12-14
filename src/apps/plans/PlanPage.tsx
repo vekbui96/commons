@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Token, Tokens } from "marked";
 import { docSearch, lex } from "./lex";
 import { ItemContent, Markdown } from "./Markdown";
