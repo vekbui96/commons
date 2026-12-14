@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { checkReachable } from "@/api/client";
 import { Button } from "@/ui";
 import { loadNfc } from "./module";

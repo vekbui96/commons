@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import bundled from "./profiles.json";
 import {
   fetchPublishedProfiles,
@@ -12,7 +12,6 @@ import {
 import { PROFILE_STORAGE_KEY } from "./storage";
 import { ProfileProvider, useProfile } from "./useProfile";
 
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const available = ["portfolio", "units", "cardlens"];
 
 /** The published file: the bundled shape plus `revision` and a key from the future. */
@@ -46,7 +45,7 @@ function Probe() {
 
 function renderSite(path = "/") {
   return render(
-    <MemoryRouter initialEntries={[path]} future={future}>
+    <MemoryRouter initialEntries={[path]}>
       <ProfileProvider available={available} enabled>
         <Probe />
       </ProfileProvider>
@@ -160,7 +159,7 @@ describe("the public site's profiles", () => {
   it("does not fetch on the private build", () => {
     const fn = stubFetch(ok(published));
     render(
-      <MemoryRouter future={future}>
+      <MemoryRouter>
         <ProfileProvider available={available} enabled={false}>
           <Probe />
         </ProfileProvider>

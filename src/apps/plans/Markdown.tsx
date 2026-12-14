@@ -5,7 +5,7 @@
  * blocks become diagrams; decision sections are highlighted.
  */
 import { Fragment, lazy, Suspense, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Token, Tokens } from "marked";
 import { docSearch, planSearch } from "./lex";
 import { anchorId, isDecisionHeading, isOpenQuestionsHeading, plainText, resolveLink } from "./model";

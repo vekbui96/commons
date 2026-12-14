@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { cx } from "./cx";
 import { HeaderAction } from "./HeaderAction";
 import { SiteHeader } from "./SiteHeader";

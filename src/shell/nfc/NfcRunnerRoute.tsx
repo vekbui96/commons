@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { Button } from "@/ui";
 import { NFC_FALLBACK, NFC_GATEWAY, NFC_PUBLIC_TIMEOUT_MS } from "./config";
 import { loadPublicNfcEarly } from "./publicModule";

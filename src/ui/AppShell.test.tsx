@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { AppShell } from "./AppShell";
 import { SiteMark } from "./SiteMark";
 
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
-
 function renderShell(backTo?: string) {
   return render(
-    <MemoryRouter initialEntries={["/apps/demo"]} future={future}>
+    <MemoryRouter initialEntries={["/apps/demo"]}>
       <AppShell title="A long app name that may wrap on phones" backTo={backTo}>
         <p>Body</p>
       </AppShell>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router";
 import { Home } from "./Home";
 import { AppHost } from "./AppHost";
 import { NotFound } from "./NotFound";

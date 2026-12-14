@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../AppRoutes";
 import { KEY_STORAGE_PREFIX, loaderUrl, NFC_PUBLIC_LOADER_PATH, resolvePublicLoader } from "./config";

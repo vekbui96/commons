@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { API_BASE } from "@/api/client";
 import { NeedsApi } from "@/ui";
 import { makeApi, type StudioApi } from "./api";

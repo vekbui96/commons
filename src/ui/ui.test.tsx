@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { AppShell, Button, Field, Input, ThemeToggle } from "@/ui";
 import { THEME_STORAGE_KEY, readTheme } from "./theme";
 import { Home } from "@/shell/Home";
-
-const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
 afterEach(() => {
   localStorage.clear();
@@ -54,7 +52,7 @@ describe("ThemeToggle", () => {
 describe("keyboard", () => {
   it("Esc in an app goes back to the homepage", async () => {
     render(
-      <MemoryRouter initialEntries={["/apps/demo"]} future={future}>
+      <MemoryRouter initialEntries={["/apps/demo"]}>
         <Routes>
           <Route path="/" element={<h1>Home page</h1>} />
           <Route
@@ -75,7 +73,7 @@ describe("keyboard", () => {
 
   it("leaves / free on the homepage (kept for a future search)", () => {
     render(
-      <MemoryRouter future={future}>
+      <MemoryRouter>
         <Home />
       </MemoryRouter>,
     );

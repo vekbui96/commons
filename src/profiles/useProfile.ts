@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import { listedApps } from "@/registry/registry";
 import { isPrivateSite } from "@/site";
 import { enabledAppIds, filterApps, findProfile, normaliseName } from "./resolve";
