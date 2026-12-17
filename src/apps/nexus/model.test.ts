@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/client";
 import { ago, canCancel, errorText, healthBanner, isNotDeployed, provisionCommand } from "./model";
 
@@ -23,7 +23,7 @@ describe("model", () => {
   it("words errors", () => {
     expect(errorText(err(503, "not_configured"))).toMatch(/no device key/);
     expect(errorText(err(409, "task_running"))).toMatch(/already started/);
-    expect(errorText(err(400, "invalid_field", { field: "voice" }))).toMatch(/\(voice\)/);
+    expect(errorText(err(400, "invalid_field", { field: "persona" }))).toMatch(/\(persona\)/);
     expect(errorText(err(500))).toBe("The server answered 500.");
     expect(errorText(new TypeError("fetch failed"))).toMatch(/didn't answer/);
   });

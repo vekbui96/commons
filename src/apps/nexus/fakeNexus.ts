@@ -82,7 +82,6 @@ export function createFakeNexus(options: FakeOptions = {}) {
     id: "vela",
     name: "Vela",
     persona: "A calm navigator: steady, warm and brief.",
-    voice: "bf_emma",
   };
   let prefs: Prefs = { notifyMinPriority: "low", healthAlerts: true, maxSentences: 4 };
   let notes: Note[] = empty

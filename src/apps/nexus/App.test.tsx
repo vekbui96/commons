@@ -60,7 +60,8 @@ describe("devices", () => {
     await user.click(screen.getByRole("button", { name: "Add device" }));
     const panel = await screen.findByRole("alert", { name: /Save the secret for Kitchen/ });
     expect(within(panel).getByText(/won't be shown again/)).toBeInTheDocument();
-    expect(within(panel).getByText(/Placeholder/)).toBeInTheDocument();
+    expect(within(panel).getByText(/open its serial console/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/Placeholder/)).toBeNull();
     const secret = within(panel).getByLabelText(/Device secret/) as HTMLInputElement;
     expect(secret.value).toMatch(/^fake-secret-1/);
     await user.click(within(panel).getByRole("button", { name: "Copy secret" }));
@@ -122,7 +123,7 @@ describe("character and prefs", () => {
     expect(calls[0]).toEqual({
       method: "PUT",
       path: "character",
-      body: { name: "Kip", persona: "A calm navigator: steady, warm and brief.", voice: "bf_emma" },
+      body: { name: "Kip", persona: "A calm navigator: steady, warm and brief." },
     });
     await user.selectOptions(await screen.findByLabelText("Notify from priority"), "high");
     await user.click(screen.getByRole("switch", { name: /health alerts/ }));

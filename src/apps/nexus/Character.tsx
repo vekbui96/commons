@@ -20,7 +20,6 @@ function CharacterForm({ api, initial }: { api: NexusApi; initial: CharacterT })
       const { character } = await api.saveCharacter({
         name: draft.name.trim(),
         persona: draft.persona.trim(),
-        voice: draft.voice.trim(),
       });
       setDraft(character);
       show("Character saved", "ok");
@@ -50,15 +49,6 @@ function CharacterForm({ api, initial }: { api: NexusApi; initial: CharacterT })
           rows={5}
           required
           onChange={set("persona")}
-        />
-      </Field>
-      <Field label="Voice" hint="The text-to-speech voice id, e.g. bf_emma.">
-        <Input
-          value={draft.voice}
-          maxLength={40}
-          pattern="[A-Za-z0-9_.\-]{1,40}"
-          required
-          onChange={set("voice")}
         />
       </Field>
       <p className="nx-muted">
