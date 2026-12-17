@@ -8,7 +8,8 @@ The Project Nexus page (ESP32 desk companion: devices and their secrets, charact
 Rules:
 
 - **The device secret is shown once** (POST /devices answer) and never stored or logged by the page; "I've saved it" drops it from state.
-- The provisioning line (`provision <id> <secret>` over USB serial) is a PLACEHOLDER until the firmware ships the command; update `provisionCommand` and the note then.
+- The provisioning line is the shipped firmware command `provision <id> <secret>`, pasted into the device's USB serial console (`provisionCommand`). Change it only if the firmware changes.
+- The device never speaks: the character has no voice (the API ignores `voice`).
 - Nothing silent: every failed call is a visible line (`errorText`). `fakeNexus.ts`: MADE-UP data only, tests and stories.
 
 Test: `npm run check:app -- nexus`. By hand: Storybook `Apps/Nexus`, 390 and 1440 @1.25, light/dark.

@@ -26,7 +26,6 @@ export interface Character {
   id: string;
   name: string;
   persona: string;
-  voice: string;
 }
 
 export interface Prefs {

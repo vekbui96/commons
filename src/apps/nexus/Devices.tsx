@@ -44,15 +44,12 @@ function NewSecret({ created, onDone }: { created: CreatedDevice; onDone: () => 
         </Button>
       </div>
       <p className="ui-notice__text">
-        On the device, with it plugged in over USB, send this over the serial console:
+        To set up the device, plug it into the PC over USB, open its serial console and paste the provisioning
+        command:
       </p>
       <pre className="nx-code">
         <code>{`provision ${created.device.id} <secret>`}</code>
       </pre>
-      <p className="ui-notice__text nx-muted">
-        Placeholder: the firmware's provisioning command isn't final yet, so check the Nexus firmware notes
-        before relying on it.
-      </p>
       <Button variant="secondary" onClick={onDone}>
         I've saved it
       </Button>
