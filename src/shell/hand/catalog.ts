@@ -2,6 +2,8 @@ import type { RegisteredApp } from "@/registry/registry";
 import { appPath } from "@/registry/registry";
 import { linkTarget } from "@/tabs/registry";
 import type { TabDefinition } from "@/tabs/types";
+import type { HandCard } from "../cards/types";
+import { PUBLIC_WORDS } from "../cards/words";
 
 /**
  * Everything the private homepage can open, as cards: this build's apps plus the tabs that are a
@@ -9,8 +11,8 @@ import type { TabDefinition } from "@/tabs/types";
  * the ones known here; a new app needs no entry (it shows its manifest's name and description under
  * "More", with the default art) until someone gives it a home.
  *
- * Private build only. Shorter wording for public apps lives here, not in their manifests, so the
- * public site keeps its own words.
+ * Private build only. The public apps' short wording is in ../cards/words.ts, which the public site
+ * uses too.
  */
 export const GROUPS = [
   { id: "play", label: "Play" },
@@ -22,15 +24,9 @@ export const GROUPS = [
 ] as const;
 export type GroupId = (typeof GROUPS)[number]["id"];
 
-export interface Card {
-  /** An app's id, or `tab-<id>` for a tab. Pins are stored by it. */
-  key: string;
-  name: string;
-  line: string;
+/** `key`: an app's id, or `tab-<id>` for a tab. Pins are stored by it. */
+export interface Card extends HandCard {
   group: GroupId;
-  /** A route in Commons, or `href` for a site elsewhere (opens in a new tab). */
-  to?: string;
-  href?: string;
   /** More words Find matches: the full name and description. */
   words: string;
   /** The tab whose badge count this card shows. */
@@ -48,11 +44,11 @@ export const LOOPS_KEY = "loops-queue";
 export const PLANS_KEY = "plans";
 
 const ENTRIES: Readonly<Record<string, Entry>> = {
-  cardlens: { line: "Card search, prices and a collection", group: "play" },
-  riftbound: { name: "Riftbound", line: "Know the matchup before you sit down", group: "play" },
+  cardlens: { ...PUBLIC_WORDS.cardlens, group: "play" },
+  riftbound: { ...PUBLIC_WORDS.riftbound, group: "play" },
   "3d-studio": { line: "From a sketch to a printable model", group: "make" },
-  "resume-tailor": { line: "Match a resume to a job posting", group: "make" },
-  units: { line: "Length, weight and temperature", group: "make" },
+  "resume-tailor": { ...PUBLIC_WORDS["resume-tailor"], group: "make" },
+  units: { ...PUBLIC_WORDS.units, group: "make" },
   "component-library": { line: "Every reusable part, with feedback", group: "make" },
   [OPS_KEY]: { line: "What's wrong and what's waiting", group: "run" },
   [LOOPS_KEY]: { name: "Loops", line: "What the agents are building now", group: "run" },
@@ -61,10 +57,10 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   nexus: { line: "The desk companion and its notes", group: "run" },
   "tab-nfc": { line: "Tap a tag, run a shortcut", group: "run" },
   "server-map": { name: "Live map", line: "What runs, and what reaches it", group: "run" },
-  portfolio: { line: "My work, and how to reach me", group: "about" },
-  "agent-loops": { name: "Agentic Workflow", line: "How my agents ship changes", group: "about" },
-  "home-server": { line: "How my home server is put together", group: "about" },
-  changelog: { line: "What I've shipped lately", group: "about" },
+  portfolio: { ...PUBLIC_WORDS.portfolio, group: "about" },
+  "agent-loops": { ...PUBLIC_WORDS["agent-loops"], group: "about" },
+  "home-server": { ...PUBLIC_WORDS["home-server"], group: "about" },
+  changelog: { ...PUBLIC_WORDS.changelog, group: "about" },
   "tab-profiles": { line: "Who sees which apps on the public site", group: "about" },
   home: { line: "Lights and plugs. Not connected yet", group: "aside" },
   "private-check": { name: "Private check", line: "Tests the private API", group: "aside" },

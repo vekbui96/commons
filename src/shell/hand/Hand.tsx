@@ -9,10 +9,11 @@ import {
   type PointerEvent,
 } from "react";
 import { cx } from "@/ui";
-import { CardArt } from "./art";
-import { CardLink } from "./CardLink";
+import { CardArt } from "../cards/art";
+import { CardLink } from "../cards/CardLink";
+import type { Live } from "../cards/types";
+import { ART } from "./art";
 import type { Card } from "./catalog";
-import type { Live } from "./today";
 
 const FRONT_KEY = "commons-hand-front";
 /** How far a finger moves for the next card. */
@@ -177,7 +178,7 @@ export function Hand({ cards, live = {} }: HandProps) {
               }}
             >
               <span className="ui-playcard__title">{card.name}</span>
-              <CardArt id={card.key} name={card.name} className="ui-playcard__art" />
+              <CardArt id={card.key} name={card.name} className="ui-playcard__art" set={ART} />
               <span className="ui-playcard__text">{card.line}</span>
               {label && (
                 <span className="ui-playcard__live">

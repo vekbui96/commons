@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { listedApps } from "@/registry/registry";
 import { availableTabs } from "@/tabs/registry";
 import { Button, cx, ListEnd, ThemeToggle, useHasListEnd } from "@/ui";
-import { CardLink } from "./CardLink";
+import { CardLink } from "../cards/CardLink";
 import { CardRowBody } from "./CardRowBody";
 import { buildCards, groupCards, type Card } from "./catalog";
 import { HandBar, HandHeader } from "./HandHeader";
 import { checkIcon, plusIcon } from "./icons";
 import { HAND_MAX, handOf, setPins, usePins } from "./pins";
 import { useFind } from "./useFind";
-import "./designSystem";
+import "../cards/designSystem";
+import "../cards/cards.css";
 import "./hand.css";
 
 const BUILD_CARDS = buildCards(listedApps(), availableTabs());

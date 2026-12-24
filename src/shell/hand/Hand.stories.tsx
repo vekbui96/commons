@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SAMPLE_CARDS } from "./fixtures";
 import { Hand } from "./Hand";
-import "./designSystem";
+import "../cards/designSystem";
+import "../cards/cards.css";
 import "./hand.css";
 
 /** The fan of cards. Swipe or tap on a phone; hover, Tab or the arrow keys elsewhere. Made-up apps. */

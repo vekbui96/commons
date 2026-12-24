@@ -206,11 +206,11 @@ describe("style guard", () => {
   });
 
   it("imports the design system only from its entry points", () => {
-    // designSystem.ts: the private homepage's opt-in styles, kept out of the public bundle's two.
+    // cards/designSystem.ts: the opt-in card styles, for the homepages.
     const entries = new Set([
       "src/styles/design-system.ts",
       "src/ui/index.ts",
-      "src/shell/hand/designSystem.ts",
+      "src/shell/cards/designSystem.ts",
     ]);
     const importers = srcFiles(/\.(ts|tsx|css)$/)
       .filter((f) => readFileSync(f, "utf8").includes(`"${DS_PACKAGE}`))

@@ -1,9 +1,9 @@
 # Commons Front End
 
 A personal home for small apps and utilities, made as they are needed. The
-homepage has a sticky header (the "Commons" pill, an avatar badge, and a row
-of tab chips) over the selected tab's apps; some apps live inside Commons,
-others are links to sites elsewhere.
+public homepage deals the visitor's apps as a few cards on a table
+(`src/shell/guest/README.md`); some apps live inside Commons, others are links
+to sites elsewhere.
 
 The private site's homepage is different: a hand of cards, what is waiting, Find (`/`) and every app by
 purpose at `#/all` (`src/shell/hand/README.md`). None of it is in the public bundle.
@@ -102,8 +102,8 @@ of its own; changes go into the design system (Ve's repo), then the pin moves.
 - `src/styles/design-system.ts` imports the commons fonts, the shared scale
   (`tokens.css`), the commons theme and `base.css`; `src/ui/index.ts` imports
   `components.css` (every `ui-*` class).
-- The private homepage adds a third entry point, `src/shell/hand/designSystem.ts`: the opt-in card
-  styles, the `table` and `playing-card` scoped themes and Grenze, never in the public bundle.
+- The homepages add a third entry point, `src/shell/cards/designSystem.ts`: the opt-in card styles,
+  the `table` and `playing-card` scoped themes and Grenze.
 - The theme: **primitives** (palette, font stacks, shadows) -> **semantic roles**
   (`--bg`, `--surface`, `--surface-2`, `--text`, `--text-muted`, `--line`,
   `--line-strong`, `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent`,

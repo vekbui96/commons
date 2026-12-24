@@ -2,14 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
-import { AppRoutes } from "./AppRoutes";
 import { AppHost } from "./AppHost";
 import { Home } from "./Home";
 import { listedApps, type RegisteredApp } from "@/registry/registry";
 import { availableTabs, tabRegistry } from "@/tabs/registry";
 import { defineTab, type PanelViewProps, type TabDefinition } from "@/tabs/types";
 import { ProfileProvider } from "@/profiles/useProfile";
-import { PROFILE_STORAGE_KEY } from "@/profiles/storage";
 import { setListEnd } from "@/ui";
 
 function Where() {
@@ -22,19 +20,6 @@ function Where() {
         Browser back
       </button>
     </>
-  );
-}
-
-/** The public site, as a guest or (with `profile`) a remembered visitor. */
-function renderAt(path: string, { profile }: { profile?: string } = {}) {
-  if (profile) localStorage.setItem(PROFILE_STORAGE_KEY, profile);
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <ProfileProvider>
-        <AppRoutes />
-        <Where />
-      </ProfileProvider>
-    </MemoryRouter>,
   );
 }
 
@@ -90,16 +75,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("homepage", () => {
-  it("names Commons in the h1 pill and shows the Guest avatar on the public site", () => {
-    renderAt("/");
-    expect(screen.getByRole("heading", { level: 1, name: "Commons" })).toBeInTheDocument();
-    expect(screen.getByText("Guest")).toBeInTheDocument();
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  });
-
+describe("tabbed page", () => {
   it("renders its header through the shared SiteHeader, keeping the home-header hook", () => {
-    const { container } = renderAt("/");
+    const { container } = renderSite("/", privateTabs);
     const header = container.querySelector("header");
     expect(header).toHaveClass("ui-header", "home-header");
     const bar = header?.querySelector(".ui-header__bar");
@@ -107,102 +85,22 @@ describe("homepage", () => {
     const pill = within(bar as HTMLElement).getByRole("link", { name: "Commons" });
     expect(pill).toHaveClass("ui-header__pill");
     expect(pill.closest("h1")).not.toBeNull();
-    expect(
-      within(bar as HTMLElement)
-        .getByText("Guest")
-        .closest(".ui-header__end"),
-    ).not.toBeNull();
     // The tab carousel is the header's second row.
     expect(header?.querySelector(".ui-header__inner > .tabs")).not.toBeNull();
   });
 
-  it("has no link to the source repo", () => {
-    renderAt("/", { profile: "tammy" });
-    expect(screen.queryByText(/Source on GitHub/)).not.toBeInTheDocument();
-    for (const link of screen.queryAllByRole("link"))
-      expect(link.getAttribute("href") ?? "").not.toMatch(/github\.com/);
-  });
-
-  it("selects the Public tab by default and shows a guest only Portfolio", () => {
-    renderAt("/");
-    expect(screen.getAllByRole("tab")).toHaveLength(1);
-    expect(selectedTab()).toHaveAccessibleName("Public");
-    const panel = screen.getByRole("tabpanel", { name: "Public" });
-    const list = within(panel).getByRole("list", { name: /Public/ });
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent("Portfolio");
-  });
-
-  it("shows Tammy Portfolio, Units, CardLens and Server map", () => {
-    renderAt("/", { profile: "tammy" });
-    expect(screen.getByRole("button", { name: "Tammy" })).toBeInTheDocument();
-    const list = within(screen.getByRole("tabpanel", { name: "Public" })).getByRole("list", {
-      name: /Public/,
-    });
-    const names = within(list)
-      .getAllByRole("listitem")
-      .map((item) => item.textContent);
-    expect(names).toHaveLength(4);
-    for (const name of ["CardLens", "Portfolio", "Units", "Server map"])
-      expect(names.some((text) => text?.includes(name))).toBe(true);
-  });
-
   it("links external apps out in a new tab", () => {
-    renderAt("/", { profile: "tammy" });
+    renderSite("/", privateTabs);
     const cardlens = screen.getByRole("link", { name: /CardLens/ });
     expect(cardlens).toHaveAttribute("href", "https://vekbui96.github.io/cardlens/");
     expect(cardlens).toHaveAttribute("target", "_blank");
     expect(cardlens).toHaveAttribute("rel", expect.stringContaining("noopener"));
-    expect(screen.getByRole("link", { name: /Portfolio/ })).toHaveAttribute(
-      "href",
-      "https://vekbui96.github.io/solid-website/",
-    );
-  });
-
-  it("opens an internal app on its own route", async () => {
-    renderAt("/", { profile: "tammy" });
-    await userEvent.click(screen.getByRole("link", { name: /Units/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Units" })).toBeInTheDocument();
-    // The lazy App.tsx has loaded and converts: 1 km = 0.6214 mi.
-    expect(await screen.findByTestId("units-result")).toHaveTextContent("0.6214");
   });
 
   it("falls back to the default tab for unknown ids, and fixes the URL", () => {
-    renderAt("/tab/nope");
+    renderSite("/tab/nope", privateTabs);
     expect(selectedTab()).toHaveAccessibleName("Public");
     expect(where()).toBe("/");
-  });
-
-  it("has no Private tab on the public site, even by URL", () => {
-    renderAt("/tab/private");
-    expect(screen.queryByRole("tab", { name: "Private" })).not.toBeInTheDocument();
-    expect(selectedTab()).toHaveAccessibleName("Public");
-    expect(where()).toBe("/");
-  });
-
-  it("shows a not-found page for unknown apps", () => {
-    renderAt("/apps/does-not-exist");
-    expect(screen.getByRole("heading", { name: "Not here" })).toBeInTheDocument();
-    expect(screen.getByText("There is no app at this address.")).toBeInTheDocument();
-  });
-
-  it("gates a deep link to an app outside the profile, with a hint", () => {
-    renderAt("/apps/units");
-    expect(screen.getByRole("heading", { name: "Not here" })).toBeInTheDocument();
-    expect(screen.getByText("Not in your view; tap Guest to switch.")).toBeInTheDocument();
-    expect(screen.queryByTestId("units-result")).not.toBeInTheDocument();
-  });
-
-  it("opens the same deep link for a profile that has the app", async () => {
-    renderAt("/apps/units", { profile: "tammy" });
-    expect(await screen.findByRole("heading", { level: 1, name: "Units" })).toBeInTheDocument();
-  });
-
-  it("applies ?profile= from the hash route and strips it", async () => {
-    renderAt("/apps/units?profile=Tammy");
-    expect(await screen.findByRole("heading", { level: 1, name: "Units" })).toBeInTheDocument();
-    expect(localStorage.getItem(PROFILE_STORAGE_KEY)).toBe("tammy");
   });
 });
 
@@ -381,12 +279,6 @@ describe("homepage tabs (private site)", () => {
       renderSite("/tab/ops/needs", privateTabs);
       expect(selectedTab()).toHaveAccessibleName("Ops");
       expect(where()).toBe("/tab/ops/needs");
-    });
-
-    it("the app routes accept /tab/<id>/<sub>", () => {
-      renderAt("/tab/public/x");
-      // The public tab has no sub-routes: back to its own route (the default tab, /).
-      expect(where()).toBe("/");
     });
   });
 

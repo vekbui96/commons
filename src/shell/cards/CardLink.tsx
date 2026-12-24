@@ -1,9 +1,9 @@
 import type { ComponentPropsWithoutRef, Ref } from "react";
 import { Link } from "react-router";
-import type { Card } from "./catalog";
+import type { HandCard } from "./types";
 
 export interface CardLinkProps extends Omit<ComponentPropsWithoutRef<"a">, "href"> {
-  card: Card;
+  card: HandCard;
   linkRef?: Ref<HTMLAnchorElement>;
 }
 

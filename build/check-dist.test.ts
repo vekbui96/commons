@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,8 +128,8 @@ describe("check-dist: the private homepage (src/shell/hand/)", () => {
     "Nothing is waiting on you",
     "Can't tell what's waiting",
     "commons-hand",
-    "ui-playcard",
-    "Grenze",
+    "tab-consulting",
+    "The desk companion and its notes",
   ]) {
     it(`fails a public build that contains ${needle}`, () => {
       const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(needle)};` });
@@ -153,6 +153,22 @@ describe("check-dist: the private homepage (src/shell/hand/)", () => {
     ];
     expect(gated).toHaveLength(2);
     expect([...routes.matchAll(/["']\.\/hand\//g)]).toHaveLength(2);
+  });
+});
+
+describe("check-dist: the cards both homepages share (src/shell/cards/, src/shell/guest/)", () => {
+  it("lets a public build have the card styles and their font", () => {
+    const res = checkDist("public", { ...clean, "a.css": ".ui-playcard{font-family:Grenze}" });
+    expect(res.out).toMatch(/check-dist \(public\)/);
+    expect(res.code).toBe(0);
+  });
+
+  it("imports nothing from the private homepage", () => {
+    for (const folder of ["cards", "guest"])
+      for (const name of readdirSync(join(ROOT, "src", "shell", folder)))
+        expect(readFileSync(join(ROOT, "src", "shell", folder, name), "utf8"), name).not.toMatch(
+          /from "[^"]*\/(hand|ops|consulting|feedback)\//,
+        );
   });
 });
 
