@@ -4,7 +4,7 @@
 purpose. The public site keeps `src/shell/Home.tsx` at `/`; here the tabs live at `#/tab/<id>` (`Home ownRoot`).
 
 - `catalog.ts`: builds the cards from the app and tab registries. `ENTRIES` holds short names, one-liners and groups; `DEFAULT_HAND` the first hand. A new app needs no entry (it shows under "More" with the default art). "Set aside" = off the homepage, still in All and Find.
-- `today.ts` (pure) + `useToday.ts`: Ops' count (from `../ops/background.ts`), the loops view and the plans list. **It may say "Nothing is waiting on you" only when Ops and Loops both answered, fresh.** Never read a missing or odd answer as empty: throw.
+- `today.ts` (pure) + `useToday.ts`: Ops' count (from `../ops/background.ts`), the loops view and the plans list. **It may say "Nothing is waiting on you" only when Ops and Loops both answered, fresh.** Never read a missing or odd answer as empty: throw. The hub's `suggestions` (already in its `needsYou`) leave the headline and get one quiet row; when the field is missing they stay in the count, never read as 0.
 - `pins.ts`: which cards are in the hand, on this device (localStorage `commons-hand`, at most 9).
 - `Hand.tsx` (swipe, tap, keyboard; every card is a real link), `TodayPanel.tsx`, `FindDialog.tsx` + `useFind.tsx` (`/`), `HandHome.tsx`, `AllPage.tsx`, `art.tsx` (own art per card, else the default).
 - `designSystem.ts`: the design system's opt-in card styles, the `table` and `playing-card` scoped themes and Grenze. `hand.css` is layout only.

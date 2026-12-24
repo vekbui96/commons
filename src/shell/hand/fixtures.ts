@@ -57,6 +57,18 @@ export const CLEAR: TodaySources = {
   plans: { status: "ok", data: { plans: 0, questions: 0, title: null } },
 };
 
+/** The same, but Ops also has eight suggestions in its count. */
+export const SUGGESTING: TodaySources = {
+  ...BUSY,
+  ops: { status: "ok", needsYou: 10, stale: false, suggestions: 8 },
+};
+
+/** Nothing but suggestions. */
+export const ONLY_SUGGESTIONS: TodaySources = {
+  ...CLEAR,
+  ops: { status: "ok", needsYou: 8, stale: false, suggestions: 8 },
+};
+
 export const LOADING: TodaySources = {
   ops: { status: "loading", needsYou: null, stale: false },
   loops: { status: "loading", data: null },
