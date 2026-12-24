@@ -52,10 +52,51 @@ export function opsPanelMounted(): () => void {
   };
 }
 
-/** The Ops panel reports each `ops-hub:count`; a fresh count delays the next poll. */
-export function reportOpsCount(needsYou: number, now: number = Date.now()): void {
+// ---- The last count and whether it worked, for the homepage's "waiting on you" (src/shell/hand/):
+// the badge alone can't tell "nothing waiting" from "the count failed".
+
+export interface OpsCountState {
+  status: "loading" | "ok" | "failed";
+  /** The last good count, kept through a failure; null before the first one. */
+  needsYou: number | null;
+  /** The hub said its own data is old. */
+  stale: boolean;
+}
+
+const FIRST: OpsCountState = { status: "loading", needsYou: null, stale: false };
+let countState = FIRST;
+const countListeners = new Set<() => void>();
+
+function setCountState(next: OpsCountState): void {
+  countState = next;
+  countListeners.forEach((l) => l());
+}
+
+export const opsCountState = (): OpsCountState => countState;
+
+export function subscribeOpsCount(listener: () => void): () => void {
+  countListeners.add(listener);
+  return () => countListeners.delete(listener);
+}
+
+/** "Try again": count now instead of waiting for the next poll. */
+export function requestOpsCount(): void {
+  lastCountAt = Number.NEGATIVE_INFINITY;
+  setCountState({ ...countState, status: "loading" });
+  notifyPanel();
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/**
+ * The Ops panel reports each `ops-hub:count`; a fresh count delays the next poll.
+ * Something that is not a count hides the badge and reads as a failed count.
+ */
+export function reportOpsCount(needsYou: number, now: number = Date.now(), stale = false): void {
   lastCountAt = now;
   setTabBadge(OPS_TAB_ID, needsYou);
+  setCountState(isCount(needsYou) ? { status: "ok", needsYou, stale } : { ...countState, status: "failed" });
 }
 
 // ---- The poller.
@@ -100,11 +141,16 @@ export function startOpsCount({
     try {
       const fetchCount = fetchCountOf(await load());
       if (!fetchCount) throw new Error("the hub has no fetchCount");
-      const { needsYou } = await fetchCount({ apiBase: OPS_API_BASE, signal: abort.signal });
+      const { needsYou, stale } = await fetchCount({ apiBase: OPS_API_BASE, signal: abort.signal });
+      if (!isCount(needsYou)) throw new Error("the hub's count is not a number");
       // The mounted panel's own count wins over one that landed late.
-      if (!stopped && panelsMounted === 0) setTabBadge(OPS_TAB_ID, needsYou);
+      if (!stopped && panelsMounted === 0) {
+        setTabBadge(OPS_TAB_ID, needsYou);
+        setCountState({ status: "ok", needsYou, stale: stale === true });
+      }
     } catch {
-      // Keep the last badge, or none. No error UI.
+      // Keep the last badge, or none. The homepage says the count failed.
+      if (!stopped && panelsMounted === 0) setCountState({ ...countState, status: "failed" });
     } finally {
       if (inFlight === abort) inFlight = null;
       schedule();
@@ -129,6 +175,7 @@ export function startOpsCount({
 export function resetOpsCountState(): void {
   panelsMounted = 0;
   lastCountAt = Number.NEGATIVE_INFINITY;
+  countState = FIRST;
 }
 
 const start: TabBackground = () => startOpsCount();

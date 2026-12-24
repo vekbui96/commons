@@ -5,6 +5,9 @@ homepage has a sticky header (the "Commons" pill, an avatar badge, and a row
 of tab chips) over the selected tab's apps; some apps live inside Commons,
 others are links to sites elsewhere.
 
+The private site's homepage is different: a hand of cards, what is waiting, Find (`/`) and every app by
+purpose at `#/all` (`src/shell/hand/README.md`). None of it is in the public bundle.
+
 Live: https://common-v.com/ (GitHub Pages behind Cloudflare since 2026-12-12; the old
 address https://vekbui96.github.io/commons/ redirects there, keeping the `#/...` route.
 See `docs/custom-domain-runbook.md`.)
@@ -99,6 +102,8 @@ of its own; changes go into the design system (Ve's repo), then the pin moves.
 - `src/styles/design-system.ts` imports the commons fonts, the shared scale
   (`tokens.css`), the commons theme and `base.css`; `src/ui/index.ts` imports
   `components.css` (every `ui-*` class).
+- The private homepage adds a third entry point, `src/shell/hand/designSystem.ts`: the opt-in card
+  styles, the `table` and `playing-card` scoped themes and Grenze, never in the public bundle.
 - The theme: **primitives** (palette, font stacks, shadows) -> **semantic roles**
   (`--bg`, `--surface`, `--surface-2`, `--text`, `--text-muted`, `--line`,
   `--line-strong`, `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent`,

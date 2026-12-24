@@ -122,6 +122,40 @@ describe("check-dist: live feedback", () => {
   });
 });
 
+describe("check-dist: the private homepage (src/shell/hand/)", () => {
+  for (const needle of [
+    "shell/hand/",
+    "Nothing is waiting on you",
+    "Can't tell what's waiting",
+    "commons-hand",
+    "ui-playcard",
+    "Grenze",
+  ]) {
+    it(`fails a public build that contains ${needle}`, () => {
+      const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(needle)};` });
+      expect(res.code).toBe(1);
+      expect(res.out).toContain(needle);
+    });
+  }
+
+  it("fails a private build without it", () => {
+    const res = checkDist("private", clean);
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/hand homepage module .* is missing/);
+  });
+
+  it("AppRoutes.tsx loads it only behind the build-time private literal", () => {
+    const routes = readFileSync(join(ROOT, "src", "shell", "AppRoutes.tsx"), "utf8");
+    const gated = [
+      ...routes.matchAll(
+        /import\.meta\.env\.COMMONS_TARGET === "private" \? lazy\(\(\) => import\("\.\/hand\/\w+"\)\) : null/g,
+      ),
+    ];
+    expect(gated).toHaveLength(2);
+    expect([...routes.matchAll(/["']\.\/hand\//g)]).toHaveLength(2);
+  });
+});
+
 describe("check-dist: component library (private, /components/)", () => {
   for (const needle of [
     "commons-feedback-addon",

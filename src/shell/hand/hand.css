@@ -1,0 +1,540 @@
+/*
+ * The private homepage ("The Hand"): layout only. Colours, the display face, card and heading
+ * styles come from the design system's table and playing-card themes and optin/playcard.css
+ * (designSystem.ts). Private build only (AppRoutes.tsx).
+ */
+
+/* The page around the table is cream: no reserved gutter beside it and no bounce past it. */
+:root:has(.hand-page) {
+  scrollbar-gutter: auto;
+  overscroll-behavior-y: none;
+}
+
+.hand-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+}
+
+.hand-header,
+.today,
+.piles,
+.all,
+.all__footer {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px))
+    max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Header and actions ---------- */
+
+.hand-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: calc(var(--space-3) + env(safe-area-inset-top, 0px)) var(--space-2);
+}
+
+.hand-header__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  font-size: var(--text-xl);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hand-header__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hand-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.hand-actions .ui-button {
+  flex: 1;
+  text-decoration: none;
+}
+
+.hand-actions--top {
+  display: none;
+}
+
+.hand-actions--bar {
+  position: sticky;
+  z-index: 30;
+  bottom: 0;
+  margin-top: auto;
+  padding: var(--space-3) max(var(--gutter), env(safe-area-inset-right, 0px))
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  background: var(--bg);
+}
+
+/* ---------- What's waiting ---------- */
+
+.hand-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.today {
+  padding-top: var(--space-2);
+}
+
+.today__rows {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border-bottom: var(--hairline) solid var(--line-strong);
+  list-style: none;
+}
+
+.today__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--tap);
+  padding-block: var(--space-2);
+  border-top: var(--hairline) solid var(--line-strong);
+  color: var(--text);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+}
+
+/* Two lines at most: a long title never pushes the hand off the screen. */
+.today__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: var(--weight-semibold);
+}
+
+.today__side {
+  flex: none;
+  max-width: 45%;
+  color: var(--text-muted);
+  text-align: end;
+}
+
+.today__problems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.today__problems ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Apps by purpose (wide screens; phones have All) ---------- */
+
+.piles {
+  display: none;
+}
+
+/* ---------- The hand ---------- */
+
+.hand-home__table {
+  position: relative;
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+/* The lines belong to the cards: they fade out before any text above. */
+.hand-home__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 9;
+  mask-image: linear-gradient(to top, black 55%, transparent 96%);
+  pointer-events: none;
+}
+
+.hand-home__empty {
+  position: relative;
+  margin: 0;
+  padding: var(--space-16) var(--gutter);
+  text-align: center;
+}
+
+.hand {
+  --card: 12.875rem;
+  position: relative;
+  height: 22.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Sideways is the hand's; up and down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hand__slot {
+  position: absolute;
+  bottom: var(--space-5);
+  left: 50%;
+  width: var(--card);
+  margin-left: calc(var(--card) / -2);
+  transform: rotate(calc(var(--from-front) * 11deg));
+  transform-origin: 50% 135%;
+  transition: transform calc(2 * var(--duration)) var(--ease);
+}
+
+.hand__slot.is-front {
+  transform: translateY(calc(-1 * var(--space-3))) scale(1.12);
+}
+
+/* Cards behind: the count alone fits in what shows of the card. */
+@media (max-width: 55.99rem) {
+  .hand__slot:not(.is-front) .hand__live-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ---------- Rows with card art (All and Find) ---------- */
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: var(--hairline) solid var(--line);
+}
+
+.card-row__link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 4rem;
+  padding-block: var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card-row__art {
+  flex: none;
+  width: 3.75rem;
+  height: 2.8125rem;
+  border-radius: var(--radius);
+}
+
+.card-row__text {
+  display: grid;
+  min-width: 0;
+  line-height: var(--leading-tight);
+}
+
+.card-row__name {
+  font-weight: var(--weight-semibold);
+}
+
+.card-row__line {
+  color: var(--text-muted);
+}
+
+.card-row__pin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 6.25rem;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.card-row__pin.is-in {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ---------- All ---------- */
+
+.all {
+  width: 100%;
+  max-width: calc(var(--column-wide) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-block: var(--space-2) var(--space-8);
+}
+
+.all__hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+}
+
+.all__hand p,
+.all__note {
+  margin: 0;
+}
+
+.all__note {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+
+.all__groups {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-6);
+}
+
+.all__list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border-bottom: var(--hairline) solid var(--line);
+  list-style: none;
+}
+
+.all__end {
+  margin-top: var(--space-8);
+}
+
+.all__footer {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: calc(var(--column-wide) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-block: var(--space-4);
+}
+
+/* ---------- Find ---------- */
+
+/* From the top, so a phone's keyboard covers the end of the list and not the field. */
+.find {
+  width: min(100% - 2 * var(--gutter), 34rem);
+  margin-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+}
+
+.find__body {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.find__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.find__list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.find__list li + li {
+  border-top: var(--hairline) solid var(--line);
+}
+
+.find__none {
+  margin: 0;
+  padding-block: var(--space-6);
+  color: var(--text-muted);
+}
+
+/* The default art's initial. */
+.hand-art__initial {
+  font-family: var(--font-display);
+  font-size: 5.5rem;
+  font-weight: var(--weight-semibold);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+@media (hover: hover) {
+  .today__row:hover .today__text,
+  .piles__link:hover,
+  .card-row__link:hover .card-row__name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .card-row__pin:not(.is-in):hover {
+    background: var(--surface);
+  }
+}
+
+@media (min-width: 40rem) {
+  .find {
+    margin-top: 12vh;
+  }
+}
+
+/* The narrowest phones: the pin is its icon (its name stays, in aria-label). */
+@media (max-width: 23.99rem) {
+  .card-row__pin {
+    min-width: var(--tap);
+  }
+
+  .card-row__pin span {
+    display: none;
+  }
+}
+
+/* ---------- Wide screens: the whole hand, held still ---------- */
+
+@media (min-width: 56rem) {
+  .hand-header,
+  .today,
+  .piles {
+    padding-inline: var(--space-12);
+  }
+
+  .hand-header {
+    padding-block: var(--space-5) var(--space-3);
+  }
+
+  .hand-header__name {
+    font-size: var(--text-2xl);
+  }
+
+  .hand-actions--top {
+    display: flex;
+  }
+
+  .hand-actions--top .ui-button {
+    min-width: 7rem;
+  }
+
+  .hand-actions--bar {
+    display: none;
+  }
+
+  .hand-home {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 38rem) minmax(0, 1fr);
+  }
+
+  .today__headline {
+    font-size: calc(var(--text-2xl) * 1.2);
+  }
+
+  /* Room for the raised card, so it never covers a row of "waiting on you". */
+  .hand-home__table {
+    grid-column: 1 / -1;
+    align-self: end;
+    padding-top: var(--space-16);
+  }
+
+  .hand {
+    --card: 14.5rem;
+    --turn: 4.6deg;
+    height: 23rem;
+  }
+
+  .hand__slot {
+    bottom: calc(-1 * var(--space-8));
+    transform: rotate(calc(var(--from-middle) * var(--turn)));
+  }
+
+  .hand__slot,
+  .hand__slot.is-front {
+    transform-origin: 50% 420%;
+  }
+
+  .hand__slot.is-front {
+    transform: rotate(calc(var(--from-middle) * var(--turn))) translateY(-3.25rem) scale(1.06);
+  }
+
+  /* Two columns of groups on All. */
+  .all__groups {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8) var(--space-12);
+    align-items: start;
+  }
+}
+
+@media (min-width: 75rem) {
+  .piles {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-12);
+    padding-top: var(--space-3);
+  }
+
+  .piles ul {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .piles__link {
+    display: flex;
+    align-items: center;
+    min-height: 2rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .hand {
+    --turn: 5.6deg;
+  }
+}
+
+@media (min-width: 88rem) {
+  .hand {
+    --turn: 6.4deg;
+  }
+}
+
+/* A touch laptop gets full-size targets. */
+@media (any-pointer: coarse) {
+  .piles__link {
+    min-height: var(--tap);
+  }
+}
+
+/* ---------- Windows High Contrast ---------- */
+
+@media (forced-colors: active) {
+  .hand-home__lines {
+    display: none;
+  }
+
+  .card-row__pin.is-in {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

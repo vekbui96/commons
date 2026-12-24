@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
  *   - raw rem/em spacing above 0.1875rem in margin, padding, gap and inset (use --space-*)
  *   - a rule that restyles a ui-* class: a selector whose subject is a ui-* class may
  *     only place it in its parent's layout (LAYOUT_PROPS), except UI_EXCEPTIONS below
- *   - a stylesheet @import, or the package imported outside its two entry points.
+ *   - a stylesheet @import, or the package imported outside its entry points.
  *
  * Line exception: a `style-guard-allow` comment (with a reason) on the same line or the
  * line directly above. Keep those rare. A new component or role belongs in the design
@@ -44,6 +44,7 @@ const UI_EXCEPTIONS: Record<string, string> = {
   // design-system v1.0.0's .ui-button does not reset text-decoration, so an <a class="ui-button">
   // is underlined. Drop these two once the package resets it.
   ".pe-publish__fallback .ui-button": "Profiles editor: an <a> with button classes drops the link underline",
+  ".hand-actions .ui-button": "Private homepage: the All link is an <a> with button classes",
   ".s3d-downloads .ui-button": "3D studio: the STL / 3MF download links are <a> with button classes",
   ".pp-row .ui-listrow__title":
     "Propose an app: the dashed proposal row's title is muted (a placeholder row)",
@@ -204,8 +205,13 @@ describe("style guard", () => {
     expect(local).toEqual([]);
   });
 
-  it("imports the design system only from its two entry points", () => {
-    const entries = new Set(["src/styles/design-system.ts", "src/ui/index.ts"]);
+  it("imports the design system only from its entry points", () => {
+    // designSystem.ts: the private homepage's opt-in styles, kept out of the public bundle's two.
+    const entries = new Set([
+      "src/styles/design-system.ts",
+      "src/ui/index.ts",
+      "src/shell/hand/designSystem.ts",
+    ]);
     const importers = srcFiles(/\.(ts|tsx|css)$/)
       .filter((f) => readFileSync(f, "utf8").includes(`"${DS_PACKAGE}`))
       .map(rel)
@@ -214,7 +220,9 @@ describe("style guard", () => {
   });
 
   it("every ui-* class the markup uses exists in the package", () => {
-    const shipped = readFileSync(join(DS, "dist", "components.css"), "utf8");
+    const shipped = ["components.css", "optin/playcard.css"]
+      .map((f) => readFileSync(join(DS, "dist", f), "utf8"))
+      .join("\n");
     const used = new Set(
       srcFiles(/\.tsx$/)
         .filter((f) => !/\.(test|stories)\.tsx$/.test(f))
