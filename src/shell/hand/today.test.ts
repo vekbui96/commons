@@ -108,6 +108,21 @@ describe("reading the sources", () => {
     expect(readLoops(view({ inbox })).data.waiting.map((w) => w.title)).toEqual(["Mine"]);
   });
 
+  it("doesn't add a stopped build to Ops' count, which already has it", () => {
+    const inbox = [
+      { id: "1", kind: "review", loop: "x", title: "Stopped one", autoStopped: true },
+      { id: "2", kind: "review", loop: "x", title: "Plain one" },
+      { id: "3", kind: "paused", loop: "x", title: "Loop is off" },
+    ];
+    const { data } = readLoops(view({ inbox }));
+    // Ops' 2 = the stopped build and the paused loop; only the plain approval is on top.
+    const sources = { ...CLEAR, ops: { ...CLEAR.ops, needsYou: 2 }, loops: { status: "ok" as const, data } };
+    expect(waitingCount(sources)).toBe(3);
+    const rows = buildToday(sources).rows.map((r) => r.text);
+    expect(rows).toEqual(["Stopped before merge: Stopped one", "Approve: Plain one", "1 more like these"]);
+    expect(data.waiting[2]!.kind).toBe("paused");
+  });
+
   it("finds the running step and a stopped loop with no item of its own", () => {
     const loops = [
       {
