@@ -11,7 +11,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     cards: SAMPLE_CARDS,
-    live: { "tab-ops": { n: 2, word: "waiting" }, plans: { n: 5, word: "questions" } },
+    live: { "tab-ops": { n: 2, word: "in Ops" }, plans: { n: 5, word: "questions" } },
   },
   decorators: [
     (Story) => (
