@@ -104,6 +104,11 @@
   font-weight: var(--weight-semibold);
 }
 
+.today__row--quiet .today__text {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
 .today__side {
   flex: none;
   max-width: 45%;

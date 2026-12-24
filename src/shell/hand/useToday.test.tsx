@@ -85,6 +85,18 @@ describe("useToday", () => {
     expect(today().headline).toBe("Nothing is waiting on you");
   });
 
+  it("follows a change of the suggestions alone, and uses each answer's own pair", async () => {
+    const { today } = start();
+    await flush();
+    act(() => reportOpsCount(3, Date.now(), false, 1));
+    expect(today().headline).toBe("Two things are waiting on you");
+    act(() => reportOpsCount(3, Date.now(), false, 3));
+    expect(today().headline).toBe("Nothing needs you, just suggestions");
+    // The next answer doesn't know: the earlier 3 must not be taken off its count.
+    act(() => reportOpsCount(4));
+    expect(today().headline).toBe("Four things are waiting on you");
+  });
+
   it("asking Ops again keeps the last count while it waits", () => {
     const { today } = start();
     act(() => reportOpsCount(2));
