@@ -94,7 +94,6 @@ describe("direct links on the public site", () => {
   it("keeps ?profile= on an old tab link", async () => {
     renderAt("/tab/public?profile=recruiter");
     await waitFor(() => expect(names()).toContain("Agentic Workflow"));
-    expect(where()).toBe("/");
     expect(localStorage.getItem(PROFILE_STORAGE_KEY)).toBe("recruiter");
   });
 

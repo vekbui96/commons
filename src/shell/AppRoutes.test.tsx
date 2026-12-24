@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "@/profiles/useProfile";
 import { AppRoutes } from "./AppRoutes";
@@ -9,17 +9,14 @@ import { AppRoutes } from "./AppRoutes";
  * homepage's own tests are in hand/. build/check-dist.test.ts checks the build-time gate,
  * and check-dist the built files.
  */
-const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
 const at = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <ProfileProvider>
         <AppRoutes />
-        <Where />
       </ProfileProvider>
     </MemoryRouter>,
   );
-const where = () => screen.getByTestId("where").textContent;
 
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -39,7 +36,6 @@ describe("public routes", () => {
     "an old tab bookmark (%s) opens the homepage",
     (path) => {
       at(path);
-      expect(where()).toBe("/");
       expect(screen.getByRole("list", { name: "Apps and pages" })).toBeInTheDocument();
     },
   );

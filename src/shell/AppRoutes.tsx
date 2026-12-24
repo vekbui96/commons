@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 import { GuestHome } from "./guest/GuestHome";
 import { Home } from "./Home";
 import { AppHost } from "./AppHost";
@@ -29,8 +29,11 @@ function LazyPage({ children }: { children: ReactNode }) {
   );
 }
 
-/** `/tab/<id>`: the private site's tabs. The public site has one page, so its old tab links open that. */
-const tabs = import.meta.env.COMMONS_TARGET === "private" ? <Home ownRoot /> : <Navigate to="/" replace />;
+/**
+ * `/tab/<id>`: the private site's tabs. The public site has one page, so its old tab links show that.
+ * Not a redirect: it would race the one that takes `?profile=` out of the URL (ProfileProvider).
+ */
+const tabs = import.meta.env.COMMONS_TARGET === "private" ? <Home ownRoot /> : <GuestHome />;
 
 export function AppRoutes() {
   return (
