@@ -251,10 +251,11 @@ export function OpsPanelView({
     const el = hostRef.current;
     if (!el) return;
     const onCount = (event: Event) => {
-      const detail = (event as CustomEvent<{ needsYou?: unknown; stale?: unknown }>).detail;
+      const detail = (event as CustomEvent<{ needsYou?: unknown; stale?: unknown; suggestions?: unknown }>)
+        .detail;
       // Not a number: no badge, and the homepage reads it as a failed count (never as "nothing").
       const needsYou = typeof detail?.needsYou === "number" ? detail.needsYou : Number.NaN;
-      reportOpsCount(needsYou, Date.now(), detail?.stale === true);
+      reportOpsCount(needsYou, Date.now(), detail?.stale === true, detail?.suggestions);
     };
     el.addEventListener("ops-hub:count", onCount);
     return () => el.removeEventListener("ops-hub:count", onCount);

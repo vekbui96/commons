@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTabBadge, resetTabBadges } from "../tabBadges";
 import {
   OPS_COUNT_INTERVAL_MS,
+  opsCountState,
   opsPanelMounted,
   reportOpsCount,
   resetOpsCountState,
@@ -175,6 +176,41 @@ describe("ops background count", () => {
     expect(signal?.aborted).toBe(true);
     await vi.advanceTimersByTimeAsync(60 * MIN);
     expect(fetchCount).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the hub's suggestions", () => {
+  const poll = async (count: object) => {
+    stop?.();
+    resetOpsCountState();
+    stop = startOpsCount({ load: () => Promise.resolve({ fetchCount: () => Promise.resolve(count) }) });
+    await vi.advanceTimersByTimeAsync(0);
+    return opsCountState();
+  };
+
+  it("are kept with the count they came with; the badge stays the hub's own", async () => {
+    expect(await poll({ needsYou: 12, stale: false, suggestions: 8 })).toEqual({
+      status: "ok",
+      needsYou: 12,
+      stale: false,
+      suggestions: 8,
+    });
+    expect(badge()).toBe(12);
+    expect((await poll({ needsYou: 2, stale: false, suggestions: 0 })).suggestions).toBe(0);
+  });
+
+  it("are not known when missing, odd, out of range or next to old data (never 0)", async () => {
+    for (const suggestions of [undefined, null, "8", -1, 13, 1.5, Number.NaN]) {
+      const state = await poll({ needsYou: 12, stale: false, suggestions });
+      expect(state, String(suggestions)).toEqual({ status: "ok", needsYou: 12, stale: false });
+    }
+    expect(await poll({ needsYou: 12, stale: true, suggestions: 8 })).not.toHaveProperty("suggestions");
+  });
+
+  it("stay with their count through a failure", () => {
+    reportOpsCount(12, Date.now(), false, 8);
+    reportOpsCount(Number.NaN, Date.now(), false, 3);
+    expect(opsCountState()).toMatchObject({ status: "failed", needsYou: 12, suggestions: 8 });
   });
 });
 

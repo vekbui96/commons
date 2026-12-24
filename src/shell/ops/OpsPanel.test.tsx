@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetTabBadges, setTabBadge, useTabBadges } from "../tabBadges";
-import { OPS_COUNT_INTERVAL_MS, resetOpsCountState, startOpsCount } from "./background";
+import { OPS_COUNT_INTERVAL_MS, opsCountState, resetOpsCountState, startOpsCount } from "./background";
 import { OPS_API_BASE, OPS_TAB_ID, healthUrl, loaderUrl, standaloneUrl } from "./config";
 import { OpsPanelView, currentTheme, isOpsHubModule, type OpsHubModule } from "./OpsPanel";
 
@@ -227,6 +227,20 @@ describe("OpsPanel", () => {
       );
     });
     expect(screen.getByTestId("badge")).toHaveTextContent("0");
+  });
+
+  it("passes the count event's suggestions on, also when only they change", async () => {
+    const hub = fakeHub();
+    render(<OpsPanelView load={() => Promise.resolve(hub.mod)} checkHealth={healthy} />);
+    const node = await screen.findByText("hub content");
+    const send = (detail: object) =>
+      act(() => void node.dispatchEvent(new CustomEvent("ops-hub:count", { detail, bubbles: true })));
+    send({ needsYou: 3, stale: false, suggestions: 1 });
+    expect(opsCountState()).toMatchObject({ needsYou: 3, suggestions: 1 });
+    send({ needsYou: 3, stale: false, suggestions: 3 });
+    expect(opsCountState()).toMatchObject({ needsYou: 3, suggestions: 3 });
+    send({ needsYou: 3, stale: true });
+    expect(opsCountState()).not.toHaveProperty("suggestions");
   });
 
   it("keeps the last badge when the hub isn't answering", async () => {

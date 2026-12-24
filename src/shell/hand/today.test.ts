@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_DOWN, BUSY, CLEAR, LOADING } from "./fixtures";
+import { ALL_DOWN, BUSY, CLEAR, LOADING, ONLY_SUGGESTIONS, SUGGESTING } from "./fixtures";
 import { buildToday, liveLabels, readLoops, readPlans, waitingCount, type TodaySources } from "./today";
 
 const NOTHING = "Nothing is waiting on you";
@@ -98,6 +98,62 @@ describe("what's waiting", () => {
       plans: { n: 5, word: "questions" },
     });
     expect(liveLabels(ALL_DOWN, {})).toEqual({});
+  });
+});
+
+describe("the hub's suggestions", () => {
+  const quiet = (s: TodaySources) => buildToday(s).rows.filter((r) => r.quiet);
+
+  it("leave the count and get one quiet row that opens them", () => {
+    // Ops' 10 = the loop's question, one of its own and 8 suggestions; the approval is on top.
+    expect(waitingCount(SUGGESTING)).toBe(3);
+    const today = buildToday(SUGGESTING);
+    expect(today.headline).toBe("Three things are waiting on you");
+    expect(today.rows.map((r) => r.text)).toContain("1 more thing to look at");
+    expect(quiet(SUGGESTING)).toEqual([
+      { key: "suggestions", text: "8 suggestions", side: "Ops", to: "/tab/ops/needs", quiet: true },
+    ]);
+    // The card still says what Ops itself says.
+    expect(liveLabels(SUGGESTING, { ops: 10 })["tab-ops"]).toEqual({ n: 10, word: "in Ops" });
+  });
+
+  it("not known: everything stays in the count, with no row", () => {
+    const today = buildToday({ ...CLEAR, ops: { status: "ok", needsYou: 8, stale: false } });
+    expect(today.headline).toBe("Eight things are waiting on you");
+    expect(today.rows.map((r) => r.text)).toEqual(["8 things to look at"]);
+  });
+
+  it("0: no row", () => {
+    const none = { ...CLEAR, ops: { ...CLEAR.ops, suggestions: 0 } };
+    expect(buildToday(none)).toMatchObject({ headline: NOTHING, rows: [] });
+    const two = buildToday({ ...CLEAR, ops: { ...CLEAR.ops, needsYou: 2, suggestions: 0 } });
+    expect(two.headline).toBe("Two things are waiting on you");
+    expect(two.rows.map((r) => r.text)).toEqual(["2 things to look at"]);
+  });
+
+  it("nothing but suggestions: needs nobody, and says they are there", () => {
+    expect(buildToday(ONLY_SUGGESTIONS).headline).toBe("Nothing needs you, just suggestions");
+    expect(buildToday(ONLY_SUGGESTIONS).rows.map((r) => r.text)).toEqual(["8 suggestions"]);
+    const one = { ...CLEAR, ops: { ...CLEAR.ops, needsYou: 1, suggestions: 1 } };
+    expect(buildToday(one).headline).toBe("Nothing needs you, just a suggestion");
+    expect(quiet(one)[0]!.text).toBe("1 suggestion");
+  });
+
+  it.each([
+    ["Ops failed", { ...ONLY_SUGGESTIONS, ops: { ...ONLY_SUGGESTIONS.ops, status: "failed" } }],
+    ["Loops failed", { ...ONLY_SUGGESTIONS, loops: ALL_DOWN.loops }],
+    ["Loops is old", { ...ONLY_SUGGESTIONS, loops: { ...CLEAR.loops, stale: true } }],
+  ] as [string, TodaySources][])("never 'nothing' when %s, but still shown", (_what, sources) => {
+    const today = buildToday(sources);
+    expect(today.headline).toBe("Can't tell what's waiting on you");
+    expect(today.problems).toHaveLength(1);
+    expect(quiet(sources)).toHaveLength(1);
+  });
+
+  it("never 'nothing' when Ops' data is old (the hub then sends no suggestions)", () => {
+    const today = buildToday({ ...CLEAR, ops: { status: "ok", needsYou: 8, stale: true } });
+    expect(today.headline).toBe("Eight things were waiting at the last check");
+    expect(today.rows.map((r) => r.text)).toEqual(["8 things to look at"]);
   });
 });
 

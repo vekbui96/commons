@@ -44,7 +44,7 @@ handle.unmount();                  // or m.unmount(el); idempotent
 | `define` | `() => void` | Defines `<ops-hub>` once. Safe to call any number of times, and with two copies of the bundle on one page. |
 | `OpsHubElement` | class | The custom element, for type checks. |
 | `TAG` | `'ops-hub'` | |
-| `fetchCount` | `(opts?: CountOptions) => Promise<Count>` | Headless Needs-you count for a badge while the element is **not** mounted. No DOM, no timers, no session or token. One `GET data`, one `GET feedback` and one `GET work`, in parallel (no fallback to `data.json`), run through the element's own model, so it gives exactly the `{ needsYou, stale }` the element would emit in `ops-hub:count`. Rejects on a network error, a non-200 answer, bad JSON or an abort of `GET data`; keep the last badge then. A failed `GET feedback` (an older action server, a 503) just counts no steering suggestions; a failed `GET work` counts no Loops-only inbox rows. |
+| `fetchCount` | `(opts?: CountOptions) => Promise<Count>` | Headless Needs-you count for a badge while the element is **not** mounted. No DOM, no timers, no session or token. One `GET data`, one `GET feedback` and one `GET work`, in parallel (no fallback to `data.json`), run through the element's own model, so it gives exactly the `{ needsYou, stale, suggestions? }` the element would emit in `ops-hub:count`. Rejects on a network error, a non-200 answer, bad JSON or an abort of `GET data`; keep the last badge then. A failed `GET feedback` (an older action server, a 503) just counts no steering suggestions (`needsYou` leaves them out and `suggestions` is 0); a failed `GET work` counts no Loops-only inbox rows. |
 
 ```ts
 interface MountOptions {
@@ -68,13 +68,15 @@ interface Count {
   needsYou: number;        // the same number as ops-hub:count: Needs you items only (steering suggestions included),
                            // never proposals, auto-approving items or due ratings
   stale: boolean;
+  suggestions?: number;    // added 2026-12-23: how many of `needsYou` are steering suggestions (already included in it);
+                           // missing when `stale` is true or from an older build. See "The suggestions field" below
 }
 ```
 
 Badge without mounting (`fetchCount`):
 
 ```ts
-const { needsYou, stale } = await m.fetchCount({ apiBase: '/ops/api' });
+const { needsYou, stale, suggestions } = await m.fetchCount({ apiBase: '/ops/api' });
 ```
 
 - Poll **at most every 5 minutes**, and **only while `document.visibilityState === 'visible'`**: stop on `hidden`,
@@ -114,9 +116,27 @@ Both bubble and are `composed` (they cross the shadow boundary).
 
 | Event | `detail` | When |
 | --- | --- | --- |
-| `ops-hub:count` | `{ needsYou: number, stale: boolean }` | After the first load, then whenever either value changes. `needsYou` counts **Needs you items only**, never proposals (Ve's decision 7) and never auto-approving items (via-policy veto or merge countdowns, shown calmly under Approvals with Hold). **Steering suggestions** (from `GET feedback`, Accept / Dismiss) are decisions, so they **are** Needs you items and count. **Due ratings** (the "Rate (N)" list after Needs you) are **not** counted. **Loops inbox items** (from `GET work`, ops consolidation phase 1) are deduplicated by issue against Ops' own lists: one Ops already shows adds nothing; a Loops-only failed build, question, manual step or build stopped before the merge is a Needs-you row (counted, with a plain "Open in Loops" link); a Loops-only proposal is listed under Approvals (not counted). The tab badge is hidden at 0, with no push and no sound. |
+| `ops-hub:count` | `{ needsYou: number, stale: boolean, suggestions?: number }` | After the first load, then whenever any of the values changes (also when only `suggestions` does). `needsYou` counts **Needs you items only**, never proposals (Ve's decision 7) and never auto-approving items (via-policy veto or merge countdowns, shown calmly under Approvals with Hold). **Steering suggestions** (from `GET feedback`, Accept / Dismiss) are decisions, so they **are** Needs you items and count. **Due ratings** (the "Rate (N)" list after Needs you) are **not** counted. **Loops inbox items** (from `GET work`, ops consolidation phase 1) are deduplicated by issue against Ops' own lists: one Ops already shows adds nothing; a Loops-only failed build, question, manual step or build stopped before the merge is a Needs-you row (counted, with a plain "Open in Loops" link); a Loops-only proposal is listed under Approvals (not counted). The tab badge is hidden at 0, with no push and no sound. |
 | `ops-hub:error` | `{ error: unknown }` | A render or handler threw. The same error goes to `onError`. |
 | `ops-hub:navigate` | `{ view: string }` | **Embedded only.** Ve tapped a nav item, tile or view link. The element has already switched to that view (in memory); the host updates its route (`#/tab/ops/<view>`) and may set `view` to the same value, which changes nothing. Standalone, the element writes its own hash instead and emits nothing. Never fired by a `view` attribute change. |
+
+### The `suggestions` field (added 2026-12-23, additive to v1)
+
+`fetchCount()` and `ops-hub:count` both carry it, with the same rules:
+
+- `suggestions` is the number of Needs you rows of kind `suggestion` (steering suggestions). They are **already included**
+  in `needsYou`, so `0 <= suggestions <= needsYou`, and `needsYou - suggestions` is what needs Ve apart from them. Never
+  add the two. `needsYou`, the hub's own badge and decision 7 are unchanged.
+- Both numbers come from the same rows of the same model pass, so they can't disagree. Always use the pair from one event
+  or one `fetchCount`; never mix values from two.
+- **Missing when `stale` is `true`** (the property is absent, not 0, `null` or `undefined`), and from an older hub build.
+  A missing field means "not known": show `needsYou` as before, with no separate suggestions line. Never treat it as 0
+  suggestions.
+- **`0` means none of `needsYou` is a suggestion.** That includes a `fetchCount` whose `GET feedback` failed: `needsYou`
+  leaves the suggestions out too, so `needsYou - suggestions` is still right.
+- While mounted, a failed `GET feedback` keeps the last suggestions on screen; they stay in both numbers.
+- A failed `GET data`: `fetchCount` rejects. The mounted element keeps counting from its last good data until that turns
+  stale (then `stale: true`, without `suggestions`).
 
 ## What the element calls
 

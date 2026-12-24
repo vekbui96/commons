@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Button } from "@/ui";
+import { Button, cx } from "@/ui";
 import type { Today } from "./today";
 
 export interface TodayPanelProps {
@@ -18,7 +18,7 @@ export function TodayPanel({ today, onRetry }: TodayPanelProps) {
         <ul className="today__rows">
           {today.rows.map((row) => (
             <li key={row.key}>
-              <Link className="today__row" to={row.to}>
+              <Link className={cx("today__row", row.quiet && "today__row--quiet")} to={row.to}>
                 <span className="today__text">{row.text}</span>
                 <span className="today__side">{row.side}</span>
               </Link>

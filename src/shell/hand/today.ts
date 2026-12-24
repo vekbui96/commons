@@ -5,6 +5,9 @@ import { OPS_TAB_ID } from "../ops/config";
  * What the private homepage says is waiting. Pure: three sources in, one headline and a few rows
  * out. The rule that matters: it says "Nothing is waiting on you" only when Ops AND Loops both
  * answered with fresh data. Anything else says what is missing.
+ *
+ * The hub's steering suggestions are for whenever: when their number is known they leave the count
+ * and get one quiet row. When it isn't, they stay in the count.
  */
 
 // ---------- sources ----------
@@ -124,6 +127,8 @@ export interface TodayRow {
   text: string;
   side: string;
   to: string;
+  /** Not waiting on anyone: set in quieter type. */
+  quiet?: boolean;
 }
 
 export interface Problem {
@@ -165,6 +170,9 @@ const SHOWN = 2;
 /** Whether a source's last answer can be taken as how things are now. */
 const fresh = (s: { status: string; stale?: boolean }) => s.status === "ok" && s.stale !== true;
 
+/** What Ops counts apart from its suggestions; all of it when it doesn't say how many those are. */
+const opsWaiting = (ops: OpsCountState): number => (ops.needsYou ?? 0) - (ops.suggestions ?? 0);
+
 /**
  * How many things wait. Ops counts everything except plain approvals (it already includes the loops'
  * failures and questions), so the two are combined, never added twice.
@@ -173,7 +181,7 @@ export function waitingCount({ ops, loops }: Pick<TodaySources, "ops" | "loops">
   const items = loops.data?.waiting ?? [];
   const reviews = items.filter((i) => i.kind === "review").length;
   const others = items.length - reviews + (loops.data?.stopped.length ?? 0);
-  return Math.max(ops.needsYou ?? 0, others) + reviews;
+  return Math.max(opsWaiting(ops), others) + reviews;
 }
 
 function headline(sources: TodaySources, count: number): { text: string; loading: boolean } {
@@ -194,7 +202,15 @@ function headline(sources: TodaySources, count: number): { text: string; loading
       loading: false,
     };
   }
-  if (certain) return { text: "Nothing is waiting on you", loading: false };
+  if (certain) {
+    const suggestions = ops.suggestions ?? 0;
+    if (suggestions > 0)
+      return {
+        text: `Nothing needs you, just ${suggestions === 1 ? "a suggestion" : "suggestions"}`,
+        loading: false,
+      };
+    return { text: "Nothing is waiting on you", loading: false };
+  }
   if (both.some((s) => s.status === "loading") && !both.some((s) => s.status === "failed"))
     return { text: "Checking what's waiting", loading: true };
   return { text: "Can't tell what's waiting on you", loading: false };
@@ -227,7 +243,7 @@ export function buildToday(sources: TodaySources): Today {
     });
   // What Ops has beyond the loops' own items.
   const reviews = items.filter((i) => i.kind === "review").length;
-  const onlyOps = (ops.needsYou ?? 0) - (named.length - reviews);
+  const onlyOps = opsWaiting(ops) - (named.length - reviews);
   if (onlyOps > 0)
     rows.push({
       key: "ops",
@@ -266,6 +282,15 @@ export function buildToday(sources: TodaySources): Today {
       to: "/apps/plans",
     });
   }
+
+  if (ops.suggestions)
+    rows.push({
+      key: "suggestions",
+      text: plural(ops.suggestions, "suggestion"),
+      side: "Ops",
+      to: "/tab/ops/needs",
+      quiet: true,
+    });
 
   const problems: Problem[] = [];
   const check = (name: string, s: { status: string; stale?: boolean }, has: boolean) => {

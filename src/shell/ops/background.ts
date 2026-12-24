@@ -21,6 +21,7 @@ export const OPS_COUNT_INTERVAL_MS = 5 * 60_000;
 interface Count {
   needsYou: number;
   stale: boolean;
+  suggestions?: number;
 }
 type FetchCount = (opts: { apiBase: string; signal?: AbortSignal }) => Promise<Count>;
 
@@ -61,6 +62,11 @@ export interface OpsCountState {
   needsYou: number | null;
   /** The hub said its own data is old. */
   stale: boolean;
+  /**
+   * How many of `needsYou` are the hub's steering suggestions, from the same answer. Missing = not
+   * known (an older hub, old data, or a number that can't be right), which is not the same as 0.
+   */
+  suggestions?: number;
 }
 
 const FIRST: OpsCountState = { status: "loading", needsYou: null, stale: false };
@@ -89,14 +95,28 @@ export function requestOpsCount(): void {
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
+/** One answer's numbers as the state, so `needsYou` and `suggestions` never come from two answers. */
+function counted(needsYou: number, stale: boolean, suggestions: unknown): OpsCountState {
+  const known =
+    !stale && typeof suggestions === "number" && Number.isInteger(suggestions) && suggestions >= 0;
+  return { status: "ok", needsYou, stale, ...(known && suggestions <= needsYou && { suggestions }) };
+}
+
 /**
  * The Ops panel reports each `ops-hub:count`; a fresh count delays the next poll.
  * Something that is not a count hides the badge and reads as a failed count.
  */
-export function reportOpsCount(needsYou: number, now: number = Date.now(), stale = false): void {
+export function reportOpsCount(
+  needsYou: number,
+  now: number = Date.now(),
+  stale = false,
+  suggestions?: unknown,
+): void {
   lastCountAt = now;
   setTabBadge(OPS_TAB_ID, needsYou);
-  setCountState(isCount(needsYou) ? { status: "ok", needsYou, stale } : { ...countState, status: "failed" });
+  setCountState(
+    isCount(needsYou) ? counted(needsYou, stale, suggestions) : { ...countState, status: "failed" },
+  );
 }
 
 // ---- The poller.
@@ -141,12 +161,15 @@ export function startOpsCount({
     try {
       const fetchCount = fetchCountOf(await load());
       if (!fetchCount) throw new Error("the hub has no fetchCount");
-      const { needsYou, stale } = await fetchCount({ apiBase: OPS_API_BASE, signal: abort.signal });
+      const { needsYou, stale, suggestions } = await fetchCount({
+        apiBase: OPS_API_BASE,
+        signal: abort.signal,
+      });
       if (!isCount(needsYou)) throw new Error("the hub's count is not a number");
       // The mounted panel's own count wins over one that landed late.
       if (!stopped && panelsMounted === 0) {
         setTabBadge(OPS_TAB_ID, needsYou);
-        setCountState({ status: "ok", needsYou, stale: stale === true });
+        setCountState(counted(needsYou, stale === true, suggestions));
       }
     } catch {
       // Keep the last badge, or none. The homepage says the count failed.
