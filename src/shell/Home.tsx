@@ -36,6 +36,11 @@ function tabEnabled(tab: TabDefinition, isEnabled: (appId: string) => boolean): 
 export interface HomeProps {
   apps?: RegisteredApp[];
   tabs?: TabDefinition[];
+  /**
+   * The site's `/` is another page (the private homepage), so every tab,
+   * the default one too, lives at its own `/tab/<id>`.
+   */
+  ownRoot?: boolean;
 }
 
 /**
@@ -48,7 +53,7 @@ export interface HomeProps {
 const BUILD_APPS = listedApps();
 const BUILD_TABS = availableTabs();
 
-export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }: HomeProps) {
+export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS, ownRoot = false }: HomeProps) {
   // The visitor's profile narrows what this build offers (public build only).
   const profile = useProfile();
   const apps = useMemo(() => profile.filterApps(allApps), [profile, allApps]);
@@ -57,7 +62,8 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   const navigate = useNavigate();
   const badges = useTabBadges();
   const tab = resolveTab(tabId, tabs);
-  const here = tab ? tabPath(tab.id, tabs) : "/";
+  const pathOf = useCallback((id: string) => (ownRoot ? `/tab/${id}` : tabPath(id, tabs)), [ownRoot, tabs]);
+  const here = tab ? pathOf(tab.id) : "/";
   // A sub-route only for a tab that opted in; anything else redirects to the tab.
   const sub = tab && subParam !== undefined && acceptsSub(tab, subParam) ? subParam : undefined;
 
@@ -73,9 +79,9 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   const changeSub = useCallback(
     (next: string | undefined) => {
       if (!tab || next === sub) return;
-      navigate(subPath(tab, next, tabs));
+      navigate(next === undefined ? here : subPath(tab, next, tabs));
     },
-    [tab, sub, tabs, navigate],
+    [tab, sub, here, tabs, navigate],
   );
 
   // A new tab starts at the top.
@@ -84,7 +90,7 @@ export function Home({ apps: allApps = BUILD_APPS, tabs: allTabs = BUILD_TABS }:
   }, [tab?.id]);
 
   function select(next: SelectableTab) {
-    if (next.id !== tab?.id) navigate(tabPath(next.id, tabs));
+    if (next.id !== tab?.id) navigate(pathOf(next.id));
   }
 
   // A full-width panel tab (Ops) widens the header, content and footer together.

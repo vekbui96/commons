@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { ALL_DOWN, BUSY, CLEAR, LOADING } from "./fixtures";
+import { buildToday, liveLabels, readLoops, readPlans, waitingCount, type TodaySources } from "./today";
+
+const NOTHING = "Nothing is waiting on you";
+const view = (more: object = {}) => ({ schema: 1, stale: false, inbox: [], loops: [], ...more });
+
+describe("what's waiting", () => {
+  it("says nothing is waiting only when Ops and Loops both answered, fresh", () => {
+    expect(buildToday(CLEAR)).toMatchObject({ headline: NOTHING, rows: [], problems: [] });
+  });
+
+  // Every other combination of the two sources, with nothing known to be waiting.
+  const ops: TodaySources["ops"][] = [
+    { status: "ok", needsYou: 0, stale: false },
+    { status: "ok", needsYou: 0, stale: true },
+    { status: "loading", needsYou: null, stale: false },
+    { status: "loading", needsYou: 0, stale: false },
+    { status: "failed", needsYou: null, stale: false },
+    { status: "failed", needsYou: 0, stale: false },
+  ];
+  const none = { waiting: [], stopped: [], running: [] };
+  const loops: TodaySources["loops"][] = [
+    { status: "ok", data: none },
+    { status: "ok", data: none, stale: true },
+    { status: "loading", data: null },
+    { status: "loading", data: none },
+    { status: "failed", data: null },
+    { status: "failed", data: none },
+  ];
+  it.each(ops.flatMap((o, i) => loops.map((l, j) => [i, j, o, l] as const)).filter(([i, j]) => i + j > 0))(
+    "never says so otherwise (ops %i, loops %i)",
+    (_i, _j, o, l) => {
+      const today = buildToday({ ...CLEAR, ops: o, loops: l });
+      expect(today.headline).not.toBe(NOTHING);
+      const failed = [o, l].some((s) => s.status === "failed");
+      if (failed) {
+        expect(today.headline).toBe("Can't tell what's waiting on you");
+        expect(today.problems.length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it("names every source that isn't answering", () => {
+    expect(buildToday(ALL_DOWN).problems.map((p) => p.text)).toEqual([
+      "Ops isn't answering.",
+      "Loops isn't answering.",
+      "Plans isn't answering.",
+    ]);
+    expect(buildToday(LOADING)).toMatchObject({ headline: "Checking what's waiting", loading: true });
+  });
+
+  it("counts Ops and the loops together, never twice", () => {
+    // Ops' 2 already holds the loop's question; the approval is on top.
+    expect(waitingCount(BUSY)).toBe(3);
+    const today = buildToday(BUSY);
+    expect(today.headline).toBe("Three things are waiting on you");
+    expect(today.rows.map((r) => r.text)).toEqual([
+      "Approve: Sample screen",
+      "Answer: Which sample first?",
+      "1 more thing to look at",
+      "Building: Sample page",
+      "Open questions in 2 plans",
+    ]);
+  });
+
+  it("says so when the count may be short or old", () => {
+    expect(buildToday({ ...BUSY, ops: LOADING.ops }).headline).toBe("At least two things are waiting on you");
+    const old = buildToday({ ...BUSY, loops: { ...BUSY.loops, status: "failed" } });
+    expect(old.headline).toBe("Three things were waiting at the last check");
+    expect(old.problems[0]!.text).toBe("Loops isn't answering; showing its last answer.");
+    expect(buildToday({ ...BUSY, ops: ALL_DOWN.ops }).headline).toBe(
+      "At least two things are waiting on you",
+    );
+  });
+
+  it("shows two items and counts the rest", () => {
+    const waiting = Array.from({ length: 6 }, (_, i) => ({
+      id: String(i),
+      kind: "input" as const,
+      loop: "x",
+      title: `Item ${i}`,
+    }));
+    const today = buildToday({
+      ...CLEAR,
+      ops: { ...CLEAR.ops, needsYou: 6 },
+      loops: { status: "ok", data: { ...none, waiting } },
+    });
+    expect(today.rows.map((r) => r.text)).toEqual(["Answer: Item 0", "Answer: Item 1", "4 more like these"]);
+  });
+
+  it("labels cards with live counts, and leaves out what it doesn't know", () => {
+    expect(liveLabels(BUSY, { ops: 2 })).toEqual({
+      "tab-ops": { n: 2, word: "waiting" },
+      "loops-queue": { n: 1, word: "running" },
+      plans: { n: 5, word: "questions" },
+    });
+    expect(liveLabels(ALL_DOWN, {})).toEqual({});
+  });
+});
+
+describe("reading the sources", () => {
+  it("leaves out what the hub approves by itself", () => {
+    const inbox = [
+      { id: "1", kind: "review", loop: "x", title: "Auto", autoApproveAt: "2026-01-01T00:00:00Z" },
+      { id: "2", kind: "review", loop: "x", title: "Mine", autoApproveAt: null },
+    ];
+    expect(readLoops(view({ inbox })).data.waiting.map((w) => w.title)).toEqual(["Mine"]);
+  });
+
+  it("finds the running step and a stopped loop with no item of its own", () => {
+    const loops = [
+      {
+        name: "a",
+        state: "running",
+        current: { title: "T", steps: [{ state: "done" }, { state: "active" }] },
+      },
+      { name: "b", state: "idle", needsVe: true },
+    ];
+    expect(readLoops(view({ loops })).data).toMatchObject({
+      running: [{ loop: "a", title: "T", step: "step 2 of 2" }],
+      stopped: ["b"],
+    });
+  });
+
+  it("refuses an answer it can't trust instead of reading it as empty", () => {
+    for (const bad of [null, [], "x", {}, { schema: 2 }, view({ inbox: undefined }), view({ loops: null })])
+      expect(() => readLoops(bad)).toThrow();
+    for (const bad of [null, {}, { plans: "no" }]) expect(() => readPlans(bad)).toThrow();
+  });
+
+  it("counts open questions of plans still going", () => {
+    const plans = [
+      { title: "A", status: "approved", openQuestions: 3 },
+      { title: "B", status: "done", openQuestions: 9 },
+      { title: "C", status: "in-progress", openQuestions: 0 },
+    ];
+    expect(readPlans({ plans }).data).toEqual({ plans: 1, questions: 3, title: "A" });
+  });
+});

@@ -23,6 +23,12 @@ const SHELL_PARTS = [
   "src/shell/feedback/ReviewDialog.tsx",
   "src/shell/feedback/proposal/ProposeRow.tsx",
   "src/shell/feedback/proposal/ProposalDialog.tsx",
+  // The private homepage (made-up apps and data only).
+  "src/shell/hand/Hand.tsx",
+  "src/shell/hand/TodayPanel.tsx",
+  "src/shell/hand/FindDialog.tsx",
+  "src/shell/hand/HandHome.tsx",
+  "src/shell/hand/AllPage.tsx",
   // 3D studio's reusable parts (private app).
   "src/apps/3d-studio/PictureInput.tsx",
   "src/apps/3d-studio/SpecChecklist.tsx",

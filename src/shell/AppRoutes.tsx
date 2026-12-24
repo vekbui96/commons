@@ -1,8 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router";
 import { Home } from "./Home";
 import { AppHost } from "./AppHost";
 import { NotFound } from "./NotFound";
+import { PanelErrorBoundary } from "./PanelErrorBoundary";
 
 // Public NFC tags (#/t/<id>?k=<key>): public build only, and only when the
 // build has a gateway (VITE_NFC_GATEWAY). Both are build-time literals, so
@@ -12,12 +13,49 @@ const NfcRunnerRoute =
     ? lazy(() => import("./nfc/NfcRunnerRoute"))
     : null;
 
+// The private homepage (the hand/ folder): private build only, behind the same
+// kind of build-time literal, so the public bundle has neither page nor chunk
+// and its `/` stays the tabbed homepage.
+const HandHome = import.meta.env.COMMONS_TARGET === "private" ? lazy(() => import("./hand/HandHome")) : null;
+const AllPage = import.meta.env.COMMONS_TARGET === "private" ? lazy(() => import("./hand/AllPage")) : null;
+
+/** A lazy page. A chunk that is gone (a new deploy) offers Retry, which reloads the site. */
+function LazyPage({ children }: { children: ReactNode }) {
+  return (
+    <PanelErrorBoundary onReset={() => window.location.reload()}>
+      <Suspense fallback={null}>{children}</Suspense>
+    </PanelErrorBoundary>
+  );
+}
+
 export function AppRoutes() {
+  const tabs = <Home ownRoot={HandHome !== null} />;
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/tab/:tabId" element={<Home />} />
-      <Route path="/tab/:tabId/:sub" element={<Home />} />
+      <Route
+        path="/"
+        element={
+          HandHome ? (
+            <LazyPage>
+              <HandHome />
+            </LazyPage>
+          ) : (
+            tabs
+          )
+        }
+      />
+      {AllPage && (
+        <Route
+          path="/all"
+          element={
+            <LazyPage>
+              <AllPage />
+            </LazyPage>
+          }
+        />
+      )}
+      <Route path="/tab/:tabId" element={tabs} />
+      <Route path="/tab/:tabId/:sub" element={tabs} />
       <Route path="/apps/:id" element={<AppHost />} />
       {NfcRunnerRoute && (
         <Route
