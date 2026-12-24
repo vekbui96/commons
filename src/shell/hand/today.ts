@@ -18,7 +18,8 @@ export interface Source<T> {
 
 export interface WaitingItem {
   id: string;
-  kind: "failed" | "review" | "input" | "deploy-uncertain";
+  /** The view's kinds, plus "stopped": a review whose auto-approved build stopped before the merge. */
+  kind: "failed" | "review" | "input" | "deploy-uncertain" | "paused" | "stopped";
   loop: string;
   title: string;
 }
@@ -49,7 +50,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-const KINDS = ["failed", "review", "input", "deploy-uncertain"] as const;
+const KINDS = ["failed", "review", "input", "deploy-uncertain", "paused"] as const;
 
 const LOOP_NAMES: Readonly<Record<string, string>> = {
   cardlens: "CardLens",
@@ -72,7 +73,9 @@ export function readLoops(body: unknown): { data: LoopsToday; stale: boolean } {
   const waiting = inbox
     .filter((i) => Number.isNaN(Date.parse(str(i.autoApproveAt))))
     .map((i, n): WaitingItem => {
-      const kind = KINDS.find((k) => k === i.kind) ?? "input";
+      const known = KINDS.find((k) => k === i.kind) ?? "input";
+      // Ops counts a stopped build among its own (unlike a plain approval), so it must not be added again.
+      const kind = known === "review" && i.autoStopped === true ? "stopped" : known;
       return { id: str(i.id) || `item-${n}`, kind, loop: str(i.loop), title: str(i.title) || "Untitled" };
     });
   const running = loops
@@ -150,6 +153,8 @@ const VERB: Record<WaitingItem["kind"], string> = {
   review: "Approve",
   input: "Answer",
   "deploy-uncertain": "Check the deploy",
+  paused: "Paused",
+  stopped: "Stopped before merge",
 };
 
 const LOOPS = "/apps/loops-queue";
