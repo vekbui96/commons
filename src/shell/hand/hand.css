@@ -4,20 +4,6 @@
  * (designSystem.ts). Private build only (AppRoutes.tsx).
  */
 
-/* The page around the table is cream: no reserved gutter beside it and no bounce past it. */
-:root:has(.hand-page) {
-  scrollbar-gutter: auto;
-  overscroll-behavior-y: none;
-}
-
-.hand-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow: clip;
-}
-
 .hand-header,
 .today,
 .piles,
@@ -157,19 +143,6 @@
   position: relative;
   margin-top: auto;
   padding-top: var(--space-3);
-}
-
-/* The lines belong to the cards: they fade out before any text above. */
-.hand-home__lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: var(--surface);
-  stroke-width: 9;
-  mask-image: linear-gradient(to top, black 55%, transparent 96%);
-  pointer-events: none;
 }
 
 .hand-home__empty {
@@ -376,15 +349,6 @@
   color: var(--text-muted);
 }
 
-/* The default art's initial. */
-.hand-art__initial {
-  font-family: var(--font-display);
-  font-size: 5.5rem;
-  font-weight: var(--weight-semibold);
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
 @media (hover: hover) {
   .today__row:hover .today__text,
   .piles__link:hover,
@@ -532,10 +496,6 @@
 /* ---------- Windows High Contrast ---------- */
 
 @media (forced-colors: active) {
-  .hand-home__lines {
-    display: none;
-  }
-
   .card-row__pin.is-in {
     forced-color-adjust: none;
     border-color: Highlight;

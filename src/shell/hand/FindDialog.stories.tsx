@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn, userEvent, within } from "storybook/test";
 import { FindDialog } from "./FindDialog";
 import { SAMPLE_CARDS } from "./fixtures";
-import "./designSystem";
+import "../cards/designSystem";
+import "../cards/cards.css";
 import "./hand.css";
 
 /** Find an app by name or by what it does. Opened with `/` or the Find button. */

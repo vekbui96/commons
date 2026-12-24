@@ -4,7 +4,8 @@ import { listedApps } from "@/registry/registry";
 import { availableTabs } from "@/tabs/registry";
 import { useTabBadges } from "../tabBadges";
 import { buildCards, groupCards, type Card } from "./catalog";
-import { CardLink } from "./CardLink";
+import { CardLink } from "../cards/CardLink";
+import { TableLines } from "../cards/TableLines";
 import { Hand } from "./Hand";
 import { HandBar, HandHeader } from "./HandHeader";
 import { handOf, usePins } from "./pins";
@@ -12,7 +13,8 @@ import { buildToday, liveLabels, type TodaySources } from "./today";
 import { TodayPanel } from "./TodayPanel";
 import { useFind } from "./useFind";
 import { useToday } from "./useToday";
-import "./designSystem";
+import "../cards/designSystem";
+import "../cards/cards.css";
 import "./hand.css";
 
 const BUILD_CARDS = buildCards(listedApps(), availableTabs());
@@ -58,18 +60,7 @@ export function HandHomeView({ cards, sources, onRetry }: HandHomeViewProps) {
           ))}
         </nav>
         <div className="hand-home__table">
-          <svg
-            className="hand-home__lines"
-            viewBox="0 0 1000 500"
-            preserveAspectRatio="xMidYMax slice"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M500 500V-60M500 500 180-60M500 500 820-60M500 500-60 120M500 500 1060 120" />
-            <circle cx="500" cy="500" r="190" />
-            <circle cx="500" cy="500" r="330" />
-            <circle cx="500" cy="500" r="470" />
-          </svg>
+          <TableLines />
           {hand.length > 0 ? (
             <Hand cards={hand} live={liveLabels(sources, badges)} />
           ) : (

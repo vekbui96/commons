@@ -3,7 +3,8 @@ import { fn } from "storybook/test";
 import { ALL_DOWN, BUSY, CLEAR, LOADING, ONLY_SUGGESTIONS, SUGGESTING } from "./fixtures";
 import { buildToday } from "./today";
 import { TodayPanel } from "./TodayPanel";
-import "./designSystem";
+import "../cards/designSystem";
+import "../cards/cards.css";
 import "./hand.css";
 
 /** What's waiting. It says "nothing" only when Ops and Loops both answered with fresh data. */

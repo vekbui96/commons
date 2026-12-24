@@ -143,9 +143,9 @@ const homeControls = [
   { what: "home auth banner (refused the server's token)", needles: ["refused the server's token"] },
 ];
 
-// The private homepage (src/shell/hand/): the hand, "waiting on you", Find and All. Its code,
-// words, storage key, card styles and display face belong to the private build only; the public
-// homepage stays the tabbed one.
+// The private homepage (src/shell/hand/): "waiting on you", Find, All and the private apps' cards.
+// Its code, words and storage key belong to the private build only. The card styles and
+// the public apps' art and words are shared (src/shell/cards/); the public homepage is src/shell/guest/.
 const handHome = [
   { what: "hand homepage module (shell/hand/)", needles: ["shell/hand/"] },
   { what: 'hand homepage headline ("Nothing is waiting on you")', needles: ["Nothing is waiting on you"] },
@@ -154,8 +154,10 @@ const handHome = [
     needles: ["Can't tell what's waiting"],
   },
   { what: "hand homepage storage key (commons-hand)", needles: ["commons-hand"] },
-  { what: "card styles (ui-playcard)", needles: ["ui-playcard"] },
-  { what: "display face (Grenze)", needles: ["Grenze"] },
+  {
+    what: "private cards (tab-consulting, the desk companion)",
+    needles: ["tab-consulting", "The desk companion and its notes"],
+  },
 ];
 
 const items = [

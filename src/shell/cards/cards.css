@@ -1,0 +1,48 @@
+/*
+ * The table both homepages lie on: layout only. Colours, the display face, card and heading styles
+ * come from the design system (designSystem.ts). How the cards lie is each page's own.
+ */
+
+/* The page around the table is cream: no reserved gutter beside it and no bounce past it. */
+:root:has(.hand-page) {
+  scrollbar-gutter: auto;
+  overscroll-behavior-y: none;
+}
+
+.hand-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+}
+
+/* The lines belong to the cards: they fade out before any text above. */
+.table-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 9;
+  mask-image: linear-gradient(to top, black 55%, transparent 96%);
+  pointer-events: none;
+}
+
+/* The default art's initial. */
+.hand-art__initial {
+  font-family: var(--font-display);
+  font-size: 5.5rem;
+  font-weight: var(--weight-semibold);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* ---------- Windows High Contrast ---------- */
+
+@media (forced-colors: active) {
+  .table-lines {
+    display: none;
+  }
+}

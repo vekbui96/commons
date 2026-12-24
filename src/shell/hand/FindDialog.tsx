@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { CardLink } from "./CardLink";
+import { CardLink } from "../cards/CardLink";
 import { CardRowBody } from "./CardRowBody";
 import { findCards, type Card } from "./catalog";
 

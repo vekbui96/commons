@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router";
+import { GuestHome } from "./guest/GuestHome";
 import { Home } from "./Home";
 import { AppHost } from "./AppHost";
 import { NotFound } from "./NotFound";
@@ -14,8 +15,8 @@ const NfcRunnerRoute =
     : null;
 
 // The private homepage (the hand/ folder): private build only, behind the same
-// kind of build-time literal, so the public bundle has neither page nor chunk
-// and its `/` stays the tabbed homepage.
+// kind of build-time literal, so the public bundle has neither page nor chunk.
+// The public site's `/` is guest/ (GuestHome).
 const HandHome = import.meta.env.COMMONS_TARGET === "private" ? lazy(() => import("./hand/HandHome")) : null;
 const AllPage = import.meta.env.COMMONS_TARGET === "private" ? lazy(() => import("./hand/AllPage")) : null;
 
@@ -28,8 +29,13 @@ function LazyPage({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * `/tab/<id>`: the private site's tabs. The public site has one page, so its old tab links show that.
+ * Not a redirect: it would race the one that takes `?profile=` out of the URL (ProfileProvider).
+ */
+const tabs = import.meta.env.COMMONS_TARGET === "private" ? <Home ownRoot /> : <GuestHome />;
+
 export function AppRoutes() {
-  const tabs = <Home ownRoot={HandHome !== null} />;
   return (
     <Routes>
       <Route
@@ -40,7 +46,7 @@ export function AppRoutes() {
               <HandHome />
             </LazyPage>
           ) : (
-            tabs
+            <GuestHome />
           )
         }
       />

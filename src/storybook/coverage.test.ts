@@ -23,6 +23,8 @@ const SHELL_PARTS = [
   "src/shell/feedback/ReviewDialog.tsx",
   "src/shell/feedback/proposal/ProposeRow.tsx",
   "src/shell/feedback/proposal/ProposalDialog.tsx",
+  // The public homepage.
+  "src/shell/guest/GuestHome.tsx",
   // The private homepage (made-up apps and data only).
   "src/shell/hand/Hand.tsx",
   "src/shell/hand/TodayPanel.tsx",

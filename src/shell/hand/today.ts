@@ -1,4 +1,5 @@
 import type { OpsCountState } from "../ops/background";
+import type { Live } from "../cards/types";
 import { OPS_TAB_ID } from "../ops/config";
 
 /**
@@ -309,11 +310,6 @@ export function buildToday(sources: TodaySources): Today {
 }
 
 // ---------- live labels on cards ----------
-
-export interface Live {
-  n: number;
-  word: string;
-}
 
 /** A card's count, by card key. Nothing for a source that never answered. */
 export function liveLabels(

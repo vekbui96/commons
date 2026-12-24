@@ -36,6 +36,15 @@ export const INTRO =
 
 export const ENTRIES: Entry[] = [
   {
+    id: "commons-riftbound",
+    date: "2026-12-13",
+    project: "commons",
+    title: "Riftbound matchup companion",
+    problem: "Each matchup in Riftbound, a card game, has its own threats to watch and cards to swap.",
+    shipped:
+      "One page for a deck's matchups: the threats, what to swap from the sideboard and a 30-second summary, with a label on each tip saying where it came from.",
+  },
+  {
     id: "commons-home-map",
     date: "2026-12-02",
     project: "commons",

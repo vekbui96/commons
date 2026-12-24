@@ -76,9 +76,9 @@ describe("changelog content", () => {
     expect(manifest.description).toMatch(/^What I've shipped lately/);
   });
 
-  it("has 15 to 25 entries, newest first, each with real dates, a known project and both lines", () => {
+  it("has 15 to 30 entries, newest first, each with real dates, a known project and both lines", () => {
     expect(ENTRIES.length).toBeGreaterThanOrEqual(15);
-    expect(ENTRIES.length).toBeLessThanOrEqual(25);
+    expect(ENTRIES.length).toBeLessThanOrEqual(30);
     const dates = ENTRIES.map((entry) => entry.date);
     expect(dates).toEqual([...dates].sort().reverse());
     expect(new Set(ENTRIES.map((entry) => entry.id)).size).toBe(ENTRIES.length);

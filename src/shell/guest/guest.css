@@ -1,0 +1,164 @@
+/*
+ * The public homepage: layout only. The table is ../cards/cards.css.
+ */
+
+.guest-header,
+.guest__intro,
+.guest-footer {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px))
+    max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+.guest-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: calc(var(--space-3) + env(safe-area-inset-top, 0px)) var(--space-2);
+}
+
+.guest-header__name {
+  font-size: var(--text-xl);
+}
+
+.guest {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.guest__intro {
+  padding-top: var(--space-6);
+}
+
+.guest__headline {
+  max-width: 18ch;
+  font-size: calc(var(--text-2xl) * 1.25);
+}
+
+.guest__hint {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.guest__byline {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.guest__table {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: var(--space-6);
+}
+
+.guest-footer {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+}
+
+/* The lines run on under the footer. */
+.guest .table-lines {
+  height: calc(100% + 6rem);
+}
+
+/* ---------- The cards ---------- */
+
+/* A phone: one over the other, every name showing and the last card whole. */
+.deal {
+  --card: 15.5rem;
+  --strip: 4.25rem;
+  position: relative;
+  width: var(--card);
+  height: calc((var(--count) - 1) * var(--strip) + var(--card) * 1.4 + var(--space-6));
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+/* Five or more: thinner strips, so the last card still fits on the first screen. */
+.deal:has(> :nth-child(5)) {
+  --strip: 3.25rem;
+}
+
+.deal__slot {
+  --from-middle: calc(var(--i) - (var(--count) - 1) / 2);
+  position: absolute;
+  top: calc(var(--i) * var(--strip));
+  left: calc(var(--from-middle) * var(--space-4));
+  width: 100%;
+  transform: rotate(-2deg);
+  transition: transform calc(2 * var(--duration)) var(--ease);
+}
+
+.deal__slot:nth-child(even) {
+  transform: rotate(1.5deg);
+}
+
+.deal__slot:last-child {
+  transform: none;
+}
+
+/* Only slivers of a covered card's line would show. Still read out. */
+@media (max-width: 47.99rem) {
+  .deal__slot:not(:last-child) .deal__line {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .guest-header,
+  .guest__intro,
+  .guest-footer {
+    padding-inline: var(--space-12);
+  }
+
+  .guest-header {
+    padding-block: var(--space-5) var(--space-3);
+  }
+
+  .guest-header__name {
+    font-size: var(--text-2xl);
+  }
+
+  .guest__intro {
+    padding-top: var(--space-4);
+    text-align: center;
+  }
+
+  .guest__headline {
+    max-width: none;
+    font-size: calc(var(--text-2xl) * 1.75);
+  }
+
+  .guest-footer {
+    justify-content: flex-end;
+  }
+
+  /* Side by side; a big hand overlaps instead of wrapping. */
+  .deal {
+    --step: min(16.75rem, (100vw - 2 * var(--space-12) - var(--card)) / max(var(--count) - 1, 1));
+    width: 100%;
+    height: calc(var(--card) * 1.4 + var(--space-12));
+  }
+
+  .deal__slot,
+  .deal__slot:nth-child(n) {
+    top: var(--space-4);
+    left: calc(50% + var(--from-middle) * var(--step) - var(--card) / 2);
+    width: var(--card);
+    transform: rotate(calc(var(--from-middle) * 2deg))
+      translateY(calc(var(--from-middle) * var(--from-middle) * 0.375rem));
+  }
+
+  .deal__slot:nth-child(n):is(:hover, :focus-within) {
+    z-index: 1;
+    transform: rotate(calc(var(--from-middle) * 2deg)) translateY(calc(-1 * var(--space-4)));
+  }
+}
