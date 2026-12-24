@@ -6,6 +6,11 @@ import { PUBLIC_WORDS } from "../cards/words";
 
 export const NAME = "Commons";
 export const HEADLINE = "Things I build, and how I build them";
+/**
+ * Who "I" is: the name the public portfolio shows, and nothing else about the person. The one place on
+ * the site that has it; parts.test.ts allows this exact line here and the name nowhere else.
+ */
+export const BYLINE = "I'm Ve Bui.";
 export const HINT = "Pick a card to open it.";
 export const EMPTY = "Nothing here yet.";
 /** What screen readers call the cards. */
@@ -32,6 +37,7 @@ export function allText(): string[] {
   return [
     NAME,
     HEADLINE,
+    BYLINE,
     HINT,
     EMPTY,
     HAND_LABEL,

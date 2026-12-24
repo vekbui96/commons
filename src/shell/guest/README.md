@@ -10,7 +10,7 @@ sees about three, so it is made for a small hand (1 to 5; all 8 public apps stil
 
 Rules:
 
-- World-readable: first person, plain, nothing private. `parts.test.ts` scans the words, every public app's name and description, and the files here and in `../cards/`.
+- World-readable: first person, plain, nothing private. `BYLINE` says who "I" is; that exact line is the only place on the site with the name. `parts.test.ts` scans the words, every public app's name and description, and the files here and in `../cards/`.
 - A new public app needs no entry: it shows its manifest's name and description with the default art. Give it a short name and line in `../cards/words.ts` and a place in `ORDER` (a test asks for both).
 - No imports from `../hand/` or any private folder.
 

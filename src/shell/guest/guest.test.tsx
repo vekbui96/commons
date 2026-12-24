@@ -41,6 +41,7 @@ describe("the public homepage", () => {
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1, name: "Commons" })).toBeInTheDocument();
     expect(screen.getByText("Things I build, and how I build them")).toBeInTheDocument();
+    expect(screen.getByText("I'm Ve Bui.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Guest" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
   });

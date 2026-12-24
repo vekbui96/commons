@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { publicApps } from "./testApps";
-import { allText, ORDER } from "./parts";
+import { allText, BYLINE, ORDER } from "./parts";
 import { guestCards } from "./guestCards";
 
 /**
@@ -45,15 +45,22 @@ const PRIVATE: [string, RegExp][] = [
   ],
 ];
 
-const scan = (text: string, rules = [...LEAKS, ...PRIVATE]) =>
+/** The owner's name, in any text or file. The homepage's byline is the one exception, as that exact line. */
+const NAMED: [string, RegExp][] = [["the owner's name", /(?<!['’])\bve\b|\bbui\b/i]];
+const OWN_LINE = "I'm Ve Bui.";
+
+const scan = (text: string, rules = [...LEAKS, ...PRIVATE, ...NAMED]) =>
   rules.filter(([, pattern]) => pattern.test(text)).map(([what]) => what);
 
-const words = [...allText(), ...publicApps.flatMap(({ manifest }) => [manifest.name, manifest.description])];
+const words = [
+  ...allText().filter((text) => text !== OWN_LINE),
+  ...publicApps.flatMap(({ manifest }) => [manifest.name, manifest.description]),
+];
 
 /** Code and stylesheets are full of decimals; the words above are checked for version numbers. */
 // The design system package is named for its account; its import is allowed.
 const source = (path: string) => readFileSync(path, "utf8").replaceAll("@vekbui96/design-system", "");
-const SOURCE_RULES = [...LEAKS, ...PRIVATE].filter(([what]) => what !== "a version number");
+const SOURCE_RULES = [...LEAKS, ...PRIVATE, ...NAMED].filter(([what]) => what !== "a version number");
 
 describe("the public homepage's words", () => {
   it("say nothing private, and nothing that would help someone attack the server", () => {
@@ -64,7 +71,14 @@ describe("the public homepage's words", () => {
     const problems = [import.meta.dirname, join(import.meta.dirname, "..", "cards")].flatMap((dir) =>
       readdirSync(dir)
         .filter((name) => !/\.test\.tsx?$/.test(name))
-        .flatMap((name) => scan(source(join(dir, name)), SOURCE_RULES).map((what) => `${name}: ${what}`)),
+        .flatMap((name) => {
+          const text = source(join(dir, name));
+          // One time, in the homepage's own words; a second one, or one in another file, still fails.
+          const own = dir === import.meta.dirname && name === "parts.ts";
+          return scan(own ? text.replace(OWN_LINE, "") : text, SOURCE_RULES).map(
+            (what) => `${name}: ${what}`,
+          );
+        }),
     );
     expect(problems).toEqual([]);
   });
@@ -79,12 +93,17 @@ describe("the public homepage's words", () => {
       "Consulting desk",
       "Nexus notes",
       "in D:\\services",
+      "Ve Bui",
+      "I'm Ve Bui. ",
+      "Built by Ve",
     ])
       expect(scan(bad), bad).not.toEqual([]);
   });
 
-  it("speak in the first person, never the owner's name", () => {
-    expect(words.filter((text) => /\bVe\b/.test(text))).toEqual([]);
+  it("name the owner in the byline only, with nothing else about them", () => {
+    expect(BYLINE).toBe(OWN_LINE);
+    expect(allText().filter((text) => text.includes("Ve Bui"))).toEqual([OWN_LINE]);
+    expect(words.flatMap((text) => scan(text, NAMED))).toEqual([]);
   });
 
   it("have a place and a line that fits the card for every public app", () => {

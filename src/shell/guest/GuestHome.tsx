@@ -7,7 +7,7 @@ import { CardLink } from "../cards/CardLink";
 import { TableLines } from "../cards/TableLines";
 import { ProfileAvatar } from "../SiteAvatar";
 import { guestCards } from "./guestCards";
-import { EMPTY, HAND_LABEL, HEADLINE, HINT, NAME } from "./parts";
+import { BYLINE, EMPTY, HAND_LABEL, HEADLINE, HINT, NAME } from "./parts";
 import "../cards/designSystem";
 import "../cards/cards.css";
 import "./guest.css";
@@ -40,7 +40,9 @@ export function GuestHome({ apps = BUILD_APPS }: GuestHomeProps) {
       <main className="guest">
         <div className="guest__intro">
           <p className="ui-poster guest__headline">{HEADLINE}</p>
-          <p className="guest__hint">{cards.length > 0 ? HINT : EMPTY}</p>
+          <p className="guest__hint">
+            <strong className="guest__byline">{BYLINE}</strong> {cards.length > 0 ? HINT : EMPTY}
+          </p>
         </div>
         <div className="guest__table">
           <TableLines />
