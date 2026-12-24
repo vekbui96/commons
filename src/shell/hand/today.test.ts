@@ -90,8 +90,10 @@ describe("what's waiting", () => {
   });
 
   it("labels cards with live counts, and leaves out what it doesn't know", () => {
-    expect(liveLabels(BUSY, { ops: 2 })).toEqual({
-      "tab-ops": { n: 2, word: "waiting" },
+    // "2 in Ops", never "2 waiting": the headline says 3 (Ops leaves approvals out).
+    expect(liveLabels(BUSY, { ops: 2, consulting: 1 })).toEqual({
+      "tab-ops": { n: 2, word: "in Ops" },
+      "tab-consulting": { n: 1, word: "waiting" },
       "loops-queue": { n: 1, word: "running" },
       plans: { n: 5, word: "questions" },
     });
@@ -121,6 +123,13 @@ describe("reading the sources", () => {
     const rows = buildToday(sources).rows.map((r) => r.text);
     expect(rows).toEqual(["Stopped before merge: Stopped one", "Approve: Plain one", "1 more like these"]);
     expect(data.waiting[2]!.kind).toBe("paused");
+  });
+
+  it("counts a kind it doesn't know as waiting", () => {
+    const inbox = [{ id: "1", kind: "something-new", loop: "x", title: "New" }];
+    const { data } = readLoops(view({ inbox }));
+    const loops = { status: "ok" as const, data };
+    expect(buildToday({ ...CLEAR, loops }).headline).toBe("One thing is waiting on you");
   });
 
   it("finds the running step and a stopped loop with no item of its own", () => {

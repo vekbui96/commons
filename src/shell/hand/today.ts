@@ -1,4 +1,5 @@
 import type { OpsCountState } from "../ops/background";
+import { OPS_TAB_ID } from "../ops/config";
 
 /**
  * What the private homepage says is waiting. Pure: three sources in, one headline and a few rows
@@ -295,7 +296,9 @@ export function liveLabels(
   badges: Readonly<Record<string, number>>,
 ): Record<string, Live> {
   const live: Record<string, Live> = {};
-  for (const [tabId, n] of Object.entries(badges)) if (n > 0) live[`tab-${tabId}`] = { n, word: "waiting" };
+  // Ops' own count leaves plain approvals out, so next to the headline it must not read as a second total.
+  for (const [tabId, n] of Object.entries(badges))
+    if (n > 0) live[`tab-${tabId}`] = { n, word: tabId === OPS_TAB_ID ? "in Ops" : "waiting" };
   const running = sources.loops.data?.running.length ?? 0;
   if (running > 0) live["loops-queue"] = { n: running, word: "running" };
   const questions = sources.plans.data?.questions ?? 0;
