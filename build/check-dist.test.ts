@@ -232,6 +232,14 @@ describe("check-dist: base path and NFC loader (custom domain)", () => {
   });
 });
 
+describe("check-dist: the home server is not named in the public build", () => {
+  it.each(["on the tailnet only", "Tailscale", "server-pc"])("fails on %s", (words) => {
+    const res = checkDist("public", { ...clean, "chunk.js": `const x = ${JSON.stringify(words)};` });
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/the home server is named in/);
+  });
+});
+
 describe("check-dist: no source maps in the public build", () => {
   // Split so this file never holds the comment itself.
   const comment = "sourceMapping" + "URL=app.js.map";

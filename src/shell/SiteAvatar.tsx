@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useProfile } from "@/profiles/useProfile";
-import { isPrivateSite } from "@/site";
+import { isPrivateSite, PRIVATE_SITE_TITLE } from "@/site";
 import { ProfileDialog } from "./ProfileDialog";
 
 export interface SiteAvatarProps {
@@ -18,7 +18,7 @@ export interface SiteAvatarProps {
 export function SiteAvatar({ privateSite = isPrivateSite(), label, onActivate }: SiteAvatarProps) {
   const text = privateSite ? "Private" : (label ?? "Guest");
   const title = privateSite
-    ? "The private Commons, on the tailnet only"
+    ? PRIVATE_SITE_TITLE
     : onActivate
       ? "Who's visiting? Choose your view"
       : "The public Commons";

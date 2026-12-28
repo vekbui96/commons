@@ -105,6 +105,16 @@ describe("direct links on the public site", () => {
     expect(screen.queryByTestId("units-result")).not.toBeInTheDocument();
   });
 
+  it("switches the view from there, which opens the app", async () => {
+    const user = userEvent.setup();
+    renderAt("/apps/units");
+    await user.click(screen.getByRole("button", { name: "Guest" }));
+    await user.type(await screen.findByRole("textbox"), "Tammy");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Units" })).toBeInTheDocument();
+    expect(where()).toBe("/apps/units");
+  });
+
   it("shows a not-found page for unknown apps", () => {
     renderAt("/apps/does-not-exist");
     expect(screen.getByText("There is no app at this address.")).toBeInTheDocument();

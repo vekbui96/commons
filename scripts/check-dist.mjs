@@ -218,6 +218,22 @@ if (target === "public") {
     );
 }
 
+// The published files never name the home server or its network. The unpublished maps may: they hold comments.
+if (target === "public") {
+  let gatewayHost = "";
+  try {
+    gatewayHost = new URL(process.env.VITE_NFC_GATEWAY ?? "").host; // the one such name allowed, see below
+  } catch {
+    // No gateway in this build.
+  }
+  const named = distFiles.filter((f) => {
+    const text = readFileSync(f, "utf8");
+    return /tailnet|tailscale|server-pc/i.test(gatewayHost ? text.split(gatewayHost).join("") : text);
+  });
+  if (named.length > 0)
+    problems.push(`the home server is named in:\n  ${named.map((f) => relative(DIST, f)).join("\n  ")}`);
+}
+
 // Public NFC tags: the runner route exists in the public build only when it was
 // built with VITE_NFC_GATEWAY (read here from the same env). That gateway's exact
 // origin is the ONE tailnet-named host allowed in the public bundle; no wildcard.

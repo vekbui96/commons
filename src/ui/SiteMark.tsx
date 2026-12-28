@@ -1,4 +1,4 @@
-import { isPrivateSite } from "@/site";
+import { isPrivateSite, PRIVATE_SITE_TITLE } from "@/site";
 
 /**
  * A small "Private" label, shown only on the private (tailnet-only) build so
@@ -7,7 +7,7 @@ import { isPrivateSite } from "@/site";
 export function SiteMark({ privateSite = isPrivateSite() }: { privateSite?: boolean }) {
   if (!privateSite) return null;
   return (
-    <span className="ui-badge ui-site-mark" title="The private Commons, on the tailnet only">
+    <span className="ui-badge ui-site-mark" title={PRIVATE_SITE_TITLE}>
       Private
     </span>
   );
