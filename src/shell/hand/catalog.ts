@@ -44,6 +44,7 @@ export const LOOPS_KEY = "loops-queue";
 export const PLANS_KEY = "plans";
 
 const ENTRIES: Readonly<Record<string, Entry>> = {
+  todo: { line: "Today's list, and what's left over", group: "run" },
   cardlens: { ...PUBLIC_WORDS.cardlens, group: "play" },
   riftbound: { ...PUBLIC_WORDS.riftbound, group: "play" },
   "3d-studio": { line: "From a sketch to a printable model", group: "make" },
@@ -66,17 +67,20 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   "private-check": { name: "Private check", line: "Tests the private API", group: "aside" },
 };
 
-/** The hand before anyone changes it, left to right. The middle card starts in front. */
+/**
+ * The hand before anyone changes it, left to right. The middle card starts in front: the to-do list,
+ * the one opened every day. Nine at most (HAND_MAX), so Nexus is one tap further, in All and Find.
+ */
 export const DEFAULT_HAND: readonly string[] = [
   "resume-tailor",
   "3d-studio",
   "cardlens",
   "riftbound",
+  "todo",
   OPS_KEY,
   LOOPS_KEY,
   PLANS_KEY,
   "tab-consulting",
-  "nexus",
 ];
 
 export function buildCards(apps: readonly RegisteredApp[], tabs: readonly TabDefinition[]): Card[] {

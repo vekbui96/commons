@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * Plans (the real plans and system map) and Home (home controls through Home
- * Assistant) are private apps: the public build must never contain them. (Consulting is a private tab now: build/consulting-tab.test.ts.) This proves the three layers:
+ * Plans (the real plans and system map), Home (home controls through Home
+ * Assistant) and To do (a daily list) are private apps: the public build must never contain them. (Consulting is a private tab now: build/consulting-tab.test.ts.) This proves the three layers:
  * the manifests say "private" as a plain literal, the build's registry swap
  * excludes their folders, and check-dist fails a public dist that has any trace.
  */
@@ -15,12 +15,13 @@ import { excludePrivateApps, EXCLUDE_PLACEHOLDER, privateAppFolders } from "./ta
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const APPS = join(ROOT, "src", "apps");
-const APP_IDS = ["plans", "home"] as const;
+const APP_IDS = ["plans", "home", "todo"] as const;
 /** What else check-dist must catch for each app, besides its folder and description. */
 const EXTRA_NEEDLES: Record<(typeof APP_IDS)[number], string[]> = {
   plans: ["/api/apps/plans/"],
   // Home builds its URLs with appApiUrl("home", ...), so its hub wording stands in for the prefix.
   home: ["Home Assistant isn't answering", "refused the server's token"],
+  todo: ["/api/apps/todo/", "commons-todo-unsaved", "To do"],
 };
 
 function checkPublic(files: Record<string, string>) {
@@ -77,7 +78,7 @@ describe.each(APP_IDS)("%s stays out of the public build", (id) => {
   });
 
   it("check-dist's app-specific needles are in its source (so the private build has them)", () => {
-    const sources = ["api.ts", "model.ts"].map((f) => {
+    const sources = ["api.ts", "model.ts", "unsavedStorage.ts", "manifest.ts"].map((f) => {
       try {
         return readFileSync(join(APPS, id, f), "utf8");
       } catch {
