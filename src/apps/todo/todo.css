@@ -1,0 +1,404 @@
+/* To do: layout only, tokens only. Plain ruled rows, no cards. */
+
+.td {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  /* Room for the bar at the bottom of the screen. */
+  padding-bottom: var(--space-16);
+}
+
+.td p {
+  margin: 0;
+}
+
+.td-muted,
+.td-hint {
+  color: var(--text-muted);
+}
+
+.td-hint,
+.td-error {
+  font-size: var(--text-sm);
+}
+
+.td-error {
+  color: var(--danger);
+}
+
+.td-strong {
+  font-weight: var(--weight-semibold);
+}
+
+.td-icon {
+  display: block;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+[aria-disabled="true"] > .td-icon {
+  opacity: 0.4;
+}
+
+.td-iconbutton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.td-iconbutton[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* The day, with the way to the ones around it. */
+.td-day {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.td-day__name {
+  text-align: center;
+}
+
+.td-day__title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+/* It takes the focus only when the row that had it is gone; it is not a control. */
+.td-day__title:focus {
+  outline: none;
+}
+
+.td-day__date {
+  color: var(--text-muted);
+}
+
+.td-back {
+  justify-self: center;
+}
+
+/* Adding and editing. */
+.td-composer,
+.td-repeat,
+.td-form,
+.td-form__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.td-composer__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+}
+
+.td-segments {
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* On a very narrow phone the words wrap between words, never inside one. */
+.td-segments .ui-segmented__option {
+  min-width: min-content;
+}
+
+.td-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.td-form__label {
+  margin: 0;
+}
+
+.td-panel {
+  padding: var(--space-2) 0 var(--space-5);
+}
+
+.td-quick,
+.td-form__end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Away from the moves, so it isn't pressed by mistake. */
+.td-quick__delete {
+  margin-inline-start: auto;
+}
+
+/* Rows. */
+.td-list {
+  list-style: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.td-row {
+  border-bottom: var(--hairline) solid var(--line);
+}
+
+.td-list > .td-row:first-child {
+  border-top: var(--hairline) solid var(--line);
+}
+
+.td-row__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
+.td-row__label {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr);
+  min-height: var(--tap);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.td-row__text {
+  align-self: center;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.td-row.is-done .td-row__text {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* The box is small; its hit area is the whole label. */
+.td-check {
+  appearance: none;
+  position: relative;
+  --td-box: 1.5rem;
+  width: var(--td-box);
+  height: var(--td-box);
+  margin-block: calc((var(--tap) - var(--td-box)) / 2);
+  margin-inline: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    border-color var(--duration) var(--ease);
+}
+
+.td-check:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* The tick, drawn with borders so it takes the theme's colour. */
+.td-check::after {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.4375rem;
+  width: 0.375rem;
+  height: 0.75rem;
+  border-right: 2px solid var(--on-accent);
+  border-bottom: 2px solid var(--on-accent);
+  opacity: 0;
+  transform: rotate(45deg) scale(0.6);
+  transition:
+    opacity var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
+}
+
+.td-check:checked::after {
+  opacity: 1;
+  transform: rotate(45deg);
+}
+
+/* Settled under Done: quiet, so what's left stands out. */
+.td-done .td-check:checked {
+  border-color: var(--line-strong);
+  background: transparent;
+}
+
+.td-done .td-check:checked::after {
+  border-color: var(--text-muted);
+}
+
+.td-row__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-top: calc(-1 * var(--space-2));
+  padding-inline-start: var(--tap);
+  padding-block-end: var(--space-2);
+}
+
+.td-row__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.td-row__meta .td-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.td-row__actions {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+/* Groups. */
+.td-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.td-group__title {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.td-empty {
+  padding-block: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.td-repeating {
+  margin-top: var(--space-3);
+}
+
+/* Under the arrow, not under the word: the seven days need the width on a phone. */
+.td-repeating__body {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.td-repeating__what {
+  display: grid;
+  min-width: 0;
+  padding-block-end: var(--space-2);
+}
+
+.td-repeating__ended {
+  margin-block: var(--space-5) var(--space-2);
+}
+
+.td-loading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.td-loading__line {
+  height: var(--tap);
+}
+
+/* New ones that didn't get through. */
+.td-unsaved {
+  list-style: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.td-unsaved > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.td-unsaved__text {
+  overflow-wrap: anywhere;
+}
+
+/* What just happened, in the thumb's reach. */
+.td-bar-region {
+  position: fixed;
+  inset-inline: 0;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  justify-items: center;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  pointer-events: none;
+}
+
+.td-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  max-width: 34rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+
+.td-bar--failed {
+  border-color: var(--danger);
+}
+
+.td-bar__text {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+
+.td-bar__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+@media (hover: hover) {
+  .td-iconbutton:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .td-row__label:hover .td-check:not(:checked) {
+    border-color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .td-check {
+    border-color: ButtonText;
+  }
+  .td-check:checked::after,
+  .td-done .td-check:checked::after {
+    border-color: CanvasText;
+  }
+  .td-iconbutton[aria-expanded="true"] {
+    outline: 2px solid Highlight;
+  }
+}

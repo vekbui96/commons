@@ -38,6 +38,16 @@ describe("cards", () => {
     expect(DEFAULT_HAND.length).toBeLessThanOrEqual(HAND_MAX);
   });
 
+  it("starts with the to-do list in front, and Nexus one tap further", () => {
+    expect(DEFAULT_HAND[Math.floor((DEFAULT_HAND.length - 1) / 2)]).toBe("todo");
+    expect(byKey("todo")).toMatchObject({ name: "To do", to: "/apps/todo", group: "run" });
+    expect(findCards(cards, "to do")[0]!.key).toBe("todo");
+    expect(DEFAULT_HAND).not.toContain("nexus");
+    expect(findCards(cards, "nexus")[0]!.key).toBe("nexus");
+    // A hand someone chose stays as it is.
+    expect(handOf(cards, ["nexus", "units"]).map((c) => c.key)).toEqual(["nexus", "units"]);
+  });
+
   it("short lines fit the card", () => {
     for (const card of cards.filter((c) => c.group !== "more"))
       expect(card.line.length, card.key).toBeLessThanOrEqual(40);

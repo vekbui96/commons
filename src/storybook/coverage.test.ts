@@ -47,6 +47,8 @@ const SHELL_PARTS = [
   "src/apps/plans/Mermaid.tsx",
   "src/apps/plans/HowItWorks.tsx",
   "src/apps/plans/App.tsx",
+  // To do's page (private app; made-up to-dos only).
+  "src/apps/todo/App.tsx",
 ];
 
 const storyOf = (file: string) => file.replace(/\.tsx$/, ".stories.tsx");

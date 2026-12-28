@@ -108,12 +108,18 @@ const resumeTailorPrivate = [
   { what: 'resume tailor label ("Rewrite with AI")', needles: ["Rewrite with AI"] },
 ];
 
-// Consulting (its tab's config.ts) and Plans (its app's api.ts): their API prefixes
-// are checked too, so a copy into shared code is caught. Both keep the prefix as a
+// Consulting (its tab's config.ts), Plans and To do (their apps' api.ts): their API prefixes
+// are checked too, so a copy into shared code is caught. All keep the prefix as a
 // literal so it survives minification.
 const privateAppApis = [
   { what: "consulting API path (/api/apps/consulting/)", needles: ["/api/apps/consulting/"] },
   { what: "plans API path (/api/apps/plans/)", needles: ["/api/apps/plans/"] },
+  { what: "to-do API path (/api/apps/todo/)", needles: ["/api/apps/todo/"] },
+  { what: "to-do storage key (commons-todo-unsaved)", needles: ["commons-todo-unsaved"] },
+  {
+    what: "to-do card (Today's list, and what's left over)",
+    needles: ["Today's list, and what's left over"],
+  },
 ];
 
 // The loops inbox (src/apps/loops-queue/Inbox.tsx): already covered by its private

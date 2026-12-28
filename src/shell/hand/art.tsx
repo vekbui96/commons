@@ -3,6 +3,18 @@ import { c, PUBLIC_ART, type ArtSet } from "../cards/art";
 /** Every card's art on the private site: the public apps' (../cards/art.tsx) and its own. */
 export const ART: ArtSet = {
   ...PUBLIC_ART,
+  todo: {
+    ground: c.lime,
+    shapes: (
+      <>
+        <path d="M-10 30h72M-10 66h58M-10 102h66" stroke={c.teal} strokeWidth="9" />
+        <g transform="rotate(-9 118 82)">
+          <rect x="70" y="34" width="96" height="96" rx="10" fill={c.white} stroke={c.ink} strokeWidth="13" />
+        </g>
+        <path d="m86 76 30 34 62-90" fill="none" stroke={c.red} strokeWidth="20" />
+      </>
+    ),
+  },
   "3d-studio": {
     ground: c.orange,
     shapes: (
