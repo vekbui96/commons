@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { AppShell } from "@/ui";
+import { PageFrame } from "./frame/PageFrame";
 
 export interface NotFoundProps {
   /** Replaces "There is no app at this address." (e.g. an app outside the visitor's profile). */
@@ -9,11 +9,11 @@ export interface NotFoundProps {
 
 export function NotFound({ hint }: NotFoundProps) {
   return (
-    <AppShell title="Not here">
+    <PageFrame title="Not here">
       <p>{hint ?? "There is no app at this address."}</p>
       <p>
         <Link to="/">Back to Commons</Link>
       </p>
-    </AppShell>
+    </PageFrame>
   );
 }

@@ -7,7 +7,7 @@ import { guestCards } from "./guestCards";
 
 /**
  * Things the public homepage must never say. Checked against its words, every public app's name and
- * description, and every source file here and in ../cards/ (except tests).
+ * description, and every source file here, in ../cards/ and in ../frame/ (except tests).
  */
 const LEAKS: [string, RegExp][] = [
   ["a network host name", /\.ts\.net|\.local\b|\b[a-z]+-pc\b|tailnet/i],
@@ -67,8 +67,12 @@ describe("the public homepage's words", () => {
     expect(words.flatMap((text) => scan(text).map((what) => `${what}: ${text}`))).toEqual([]);
   });
 
-  it("keep the source files here and in ../cards/ clean too", () => {
-    const problems = [import.meta.dirname, join(import.meta.dirname, "..", "cards")].flatMap((dir) =>
+  it("keep the source files here, in ../cards/ and in ../frame/ clean too", () => {
+    const problems = [
+      import.meta.dirname,
+      join(import.meta.dirname, "..", "cards"),
+      join(import.meta.dirname, "..", "frame"),
+    ].flatMap((dir) =>
       readdirSync(dir)
         .filter((name) => !/\.test\.tsx?$/.test(name))
         .flatMap((name) => {

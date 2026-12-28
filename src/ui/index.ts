@@ -22,6 +22,7 @@ export { SiteHeader, type SiteHeaderProps } from "./SiteHeader";
 export { SiteMark } from "./SiteMark";
 export { ThemeToggle } from "./ThemeToggle";
 export { Toast, type ToastProps, type ToastTone } from "./Toast";
+export { useEscapeTo } from "./useEscapeTo";
 export { useToast } from "./useToast";
 export { APP_TINTS, DEFAULT_TINT, isAppTint, type AppTint } from "./tints";
 export { cx } from "./cx";
