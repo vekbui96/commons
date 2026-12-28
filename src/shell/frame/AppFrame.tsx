@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useNavigationType } from "react-router";
 import { cx, useEscapeTo, type AppShellProps } from "@/ui";
 import { CardArt } from "../cards/art";
@@ -10,6 +10,8 @@ import { useDark } from "./useDark";
 export interface AppFrameProps extends AppShellProps {
   /** The app's id: its card's art lies beside the title. */
   appId?: string;
+  /** At the end of the bar, across from the way back. */
+  barEnd?: ReactNode;
 }
 
 /**
@@ -17,7 +19,15 @@ export interface AppFrameProps extends AppShellProps {
  * from, then a calm sheet to read or work on. The sheet is card stock in light. That theme is light in
  * both modes, so in dark the sheet takes the table's own dark colours.
  */
-export function AppFrame({ appId, title, description, wide = false, backTo = "/", children }: AppFrameProps) {
+export function AppFrame({
+  appId,
+  barEnd,
+  title,
+  description,
+  wide = false,
+  backTo = "/",
+  children,
+}: AppFrameProps) {
   useEscapeTo(backTo);
   const dark = useDark();
   const arrivedByBack = useNavigationType() === "POP";
@@ -29,7 +39,7 @@ export function AppFrame({ appId, title, description, wide = false, backTo = "/"
 
   return (
     <div className={cx("hand-page", "frame", wide && "is-wide")} data-theme="table">
-      <FrameBar backTo={backTo} />
+      <FrameBar backTo={backTo} end={barEnd} />
       <div className="frame-head">
         <TableLines />
         <div className="frame-head__inner">
