@@ -2,7 +2,7 @@ import { Suspense, useMemo } from "react";
 import { useLocation, useParams } from "react-router";
 import { findInternalApp } from "@/registry/registry";
 import { useProfile } from "@/profiles/useProfile";
-import { AppShell } from "@/ui";
+import { PageFrame } from "./frame/PageFrame";
 import { lazyFor } from "./lazyApp";
 import { backTarget } from "./navState";
 import { NotFound } from "./NotFound";
@@ -20,7 +20,8 @@ export function AppHost() {
   if (!isEnabled(app.manifest.id)) return <NotFound hint={`Not in your view; tap ${label} to switch.`} />;
 
   return (
-    <AppShell
+    <PageFrame
+      appId={app.manifest.id}
       title={app.manifest.name}
       description={app.manifest.description}
       wide={app.manifest.kind === "internal" && app.manifest.wide === true}
@@ -29,6 +30,6 @@ export function AppHost() {
       <Suspense fallback={<p className="loading">Loading…</p>}>
         <Component />
       </Suspense>
-    </AppShell>
+    </PageFrame>
   );
 }

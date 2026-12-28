@@ -1,0 +1,133 @@
+/*
+ * The frame of the public pages: layout only. Colours, the display face, the card and the heading come from
+ * the design system's table and playing-card themes (../cards/designSystem.ts).
+ */
+
+.frame {
+  --frame-card: 8rem;
+  --frame-column: calc(var(--column) + 2 * var(--gutter));
+}
+
+.frame.is-wide {
+  --frame-column: calc(var(--column-wide) + 2 * var(--gutter));
+}
+
+/* The wrapper only sets the theme: the bar inside sticks to the page, not to it. */
+.frame-bar {
+  display: contents;
+}
+
+/* The bar, the title and the sheet share one column. */
+.frame .ui-header__inner {
+  max-width: var(--frame-column);
+}
+
+.frame-head {
+  position: relative;
+}
+
+.frame-head__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  width: 100%;
+  max-width: var(--frame-column);
+  margin: 0 auto;
+  padding-block: var(--space-4) var(--space-6);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px))
+    max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+.frame-head__title {
+  align-self: center;
+  font-size: calc(var(--text-xl) * 1.2);
+  overflow-wrap: break-word;
+}
+
+.frame-head__lede {
+  grid-column: 1 / -1;
+  max-width: 80ch;
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+
+/* The card the page was opened from. */
+.frame-head__card {
+  position: relative;
+  grid-area: 1 / 2;
+  width: 5rem;
+  margin-inline-end: var(--space-1);
+  transform: rotate(4deg);
+}
+
+.frame-head .table-lines {
+  display: none;
+}
+
+/* ---------- The sheet ---------- */
+
+.frame-sheet {
+  flex: 1;
+  border-top: var(--hairline) solid var(--line);
+}
+
+/* Grenze is a poster face: thin at the text weights. An app with its own theme keeps its headings. */
+.frame-sheet > main > :not([data-theme]) :is(h2, h3) {
+  font-weight: var(--weight-semibold);
+}
+
+/* An app with its own ground starts at the sheet's edge on a phone, where it fills the width. */
+@media (max-width: 47.99rem) {
+  .frame-sheet > main:has(> [data-theme]:first-child) {
+    padding-block-start: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .frame-head__inner {
+    grid-template-rows: 1fr auto;
+    min-height: 13rem;
+    column-gap: var(--space-12);
+    padding-block: var(--space-6) var(--space-8);
+  }
+
+  .frame-head__title {
+    align-self: end;
+    font-size: calc(var(--text-2xl) * 1.25);
+  }
+
+  .frame-head__lede {
+    grid-column: 1;
+    font-size: var(--text-md);
+  }
+
+  /* Beside the title and the line, over the sheet's edge. */
+  .frame-head__card {
+    grid-area: 1 / 2 / span 2;
+    align-self: end;
+    width: var(--frame-card);
+    margin-block: calc(-1 * var(--space-6)) calc(-1 * var(--space-12));
+  }
+
+  /* The table's lines, running out from under the card. */
+  .frame-head .table-lines {
+    --half: 34rem;
+    display: block;
+    left: calc(
+      min(100%, 50% + var(--frame-column) / 2) - var(--gutter) - var(--frame-card) / 2 - var(--half)
+    );
+    width: calc(2 * var(--half));
+  }
+}
+
+@media (forced-colors: active) {
+  .frame-head .table-lines {
+    display: none;
+  }
+
+  .frame-head {
+    border-bottom: 1px solid CanvasText;
+  }
+}

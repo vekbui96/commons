@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { cx } from "./cx";
 import { HeaderAction } from "./HeaderAction";
 import { SiteHeader } from "./SiteHeader";
 import { SiteMark } from "./SiteMark";
+import { useEscapeTo } from "./useEscapeTo";
 
 export interface AppShellProps {
   /** The app name, shown in the header's second row as the page's h1. */
@@ -17,8 +18,6 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
-
 /**
  * The frame every internal app sits in: the shared header (SiteHeader, the
  * homepage's design) with a "← Commons" pill, the badge and the header action,
@@ -26,21 +25,7 @@ const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditabl
  * it first leaves the field).
  */
 export function AppShell({ title, description, wide = false, backTo = "/", children }: AppShellProps) {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.closest(EDITABLE)) {
-        target.blur();
-        return;
-      }
-      navigate(backTo);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate, backTo]);
+  useEscapeTo(backTo);
 
   return (
     <div className="ui-shell">

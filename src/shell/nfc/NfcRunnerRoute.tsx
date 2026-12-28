@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { Button } from "@/ui";
+import { FrameBar } from "../frame/FrameBar";
 import { NFC_FALLBACK, NFC_GATEWAY, NFC_PUBLIC_TIMEOUT_MS } from "./config";
 import { loadPublicNfcEarly } from "./publicModule";
 import { takeTagKey } from "./tagKey";
@@ -9,7 +10,7 @@ import "./nfc.css";
 
 /**
  * `#/t/<id>?k=<key>` on the public Commons: a public NFC tag. Full screen (no
- * tab carousel), a thin "← Commons" row, and the <nfc-controls> runner from
+ * tab carousel), the site's bar with "← Commons", and the <nfc-controls> runner from
  * the nfc-controls Pages site on this same origin. The runner talks only to
  * the public gateway (VITE_NFC_GATEWAY). Nothing runs until the Run tap.
  *
@@ -64,11 +65,7 @@ export function NfcRunnerRouteView({
 
   return (
     <div className="nfc-route">
-      <header className="nfc-route__top">
-        <Link to="/" className="ui-topbar__back">
-          <span aria-hidden="true">←</span> Commons
-        </Link>
-      </header>
+      <FrameBar backTo="/" />
       <main className="nfc-route__main">
         {status === "loading" && <RunnerSkeleton />}
         {status === "unreachable" && (

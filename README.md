@@ -138,7 +138,9 @@ of its own; changes go into the design system (Ve's repo), then the pin moves.
 
 ### How to style a new app
 
-1. `AppHost` already wraps your `App.tsx` in `<AppShell>` (top bar, ~680px column).
+1. `AppHost` already wraps your `App.tsx`: in `<AppShell>` on the private site (top bar, ~680px column), and in
+   `<AppFrame>` on the public one (`src/shell/frame/`: the homepage's table with the app's card, then a calm
+   sheet). The frame sets the colours, so the roles in your CSS work in both.
 2. Build from `@/ui`: `Button`, `Input`, `Select`, `Field`, `ListRow`, `Card`, `Toast`.
 3. Extra CSS in `src/apps/<id>/<id>.css`: layout only, with `var(--space-*)`, `var(--text-*)` and semantic roles.
 4. Numbers get `className="num"`; an optional manifest `tint` colours the icon tile.
