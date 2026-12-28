@@ -231,3 +231,43 @@ describe("check-dist: base path and NFC loader (custom domain)", () => {
     ).toBe(0);
   });
 });
+
+describe("check-dist: no source maps in the public build", () => {
+  // Split so this file never holds the comment itself.
+  const comment = "sourceMapping" + "URL=app.js.map";
+  it("fails on a .map file, wherever it is", () => {
+    const res = checkDist("public", { ...clean, "assets/app.js.map": "{}", "assets/app.css.map": "{}" });
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/source maps in the public build/);
+    expect(res.out).toMatch(/app\.js\.map/);
+    expect(res.out).toMatch(/app\.css\.map/);
+  });
+
+  it.each([
+    ["app.js", `console.log(1)\n//# ${comment}`],
+    ["app.mjs", `console.log(1)\n//@ ${comment}`],
+    ["app.css", `a{color:red}\n/*# ${comment} */`],
+  ])("fails on a sourceMappingURL comment in %s", (file, text) => {
+    const res = checkDist("public", { ...clean, [file]: text });
+    expect(res.code).toBe(1);
+    expect(res.out).toMatch(/source maps in the public build/);
+  });
+
+  it("leaves the private build's maps alone", () => {
+    const res = checkDist("private", { ...clean, "app.js": `1\n//# ${comment}`, "app.js.map": "{}" });
+    expect(res.out).not.toMatch(/source maps/);
+  });
+
+  it("still finds a private module through the unpublished maps, and refuses to run without them", () => {
+    const maps = mkdtempSync(join(tmpdir(), "commons-maps-"));
+    const without = checkDist("public", clean, { COMMONS_MAPS_DIR: maps });
+    expect(without.code).toBe(1);
+    expect(without.out).toMatch(/no source maps in/);
+    writeFileSync(join(maps, "app.js.map"), '{"sources":["../src/main.tsx"]}');
+    expect(checkDist("public", clean, { COMMONS_MAPS_DIR: maps }).code).toBe(0);
+    writeFileSync(join(maps, "app.js.map"), '{"sources":["../src/shell/ops/OpsPanel.tsx"]}');
+    const leak = checkDist("public", clean, { COMMONS_MAPS_DIR: maps });
+    expect(leak.code).toBe(1);
+    expect(leak.out).toMatch(/Ops panel/);
+  });
+});
