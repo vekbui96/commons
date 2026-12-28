@@ -1,4 +1,5 @@
 import { AppShell, type AppShellProps } from "@/ui";
+import { pageName } from "../cards/words";
 import { AppFrame } from "./AppFrame";
 
 export interface PageFrameProps extends AppShellProps {
@@ -12,5 +13,6 @@ export interface PageFrameProps extends AppShellProps {
  */
 export function PageFrame({ appId, ...shell }: PageFrameProps) {
   if (import.meta.env.COMMONS_TARGET === "private") return <AppShell {...shell} />;
-  return <AppFrame {...shell} {...(appId ? { appId } : {})} />;
+  if (!appId) return <AppFrame {...shell} />;
+  return <AppFrame {...shell} appId={appId} title={pageName(appId, shell.title)} />;
 }

@@ -8,6 +8,8 @@
 export interface CardWords {
   name?: string;
   line: string;
+  /** The app's page on the public site is headed by the card's name too, not the manifest's longer one. */
+  headsPage?: true;
 }
 
 export const PUBLIC_WORDS = {
@@ -16,7 +18,13 @@ export const PUBLIC_WORDS = {
   "resume-tailor": { line: "Match a resume to a job posting" },
   units: { line: "Length, weight and temperature" },
   portfolio: { line: "My work, and how to reach me" },
-  "agent-loops": { name: "Agentic Workflow", line: "How my agents ship changes" },
+  "agent-loops": { name: "Agentic Workflow", line: "How my agents ship changes", headsPage: true },
   "home-server": { line: "How my home server is put together" },
   changelog: { line: "What I've shipped lately" },
 } satisfies Record<string, CardWords>;
+
+/** What an app's public page is headed with: its manifest's name, unless its card's name is meant to. */
+export function pageName(appId: string, manifestName: string): string {
+  const words = (PUBLIC_WORDS as Readonly<Record<string, CardWords | undefined>>)[appId];
+  return (words?.headsPage && words.name) || manifestName;
+}

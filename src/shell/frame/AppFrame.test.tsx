@@ -75,10 +75,10 @@ describe("AppFrame", () => {
 
 describe("PageFrame", () => {
   afterEach(() => vi.unstubAllEnvs());
-  const page = () =>
+  const page = (appId = "units", title = "Units") =>
     render(
       <MemoryRouter>
-        <PageFrame appId="units" title="Units">
+        <PageFrame appId={appId} title={title}>
           Body
         </PageFrame>
       </MemoryRouter>,
@@ -94,5 +94,16 @@ describe("PageFrame", () => {
     const container = page();
     expect(container.querySelector(".ui-shell")).not.toBeNull();
     expect(container.querySelector(".frame")).toBeNull();
+  });
+
+  it("heads Agentic Workflow with its short name on the public site only; other apps keep theirs", () => {
+    vi.stubEnv("COMMONS_TARGET", "public");
+    const long = "Agentic Workflow: How My Agents Ship";
+    expect(page("agent-loops", long).querySelector("h1")).toHaveTextContent(/^Agentic Workflow$/);
+    expect(page("riftbound", "Riftbound Matchup Companion").querySelector("h1")).toHaveTextContent(
+      "Riftbound Matchup Companion",
+    );
+    vi.stubEnv("COMMONS_TARGET", "private");
+    expect(page("agent-loops", long).querySelector("h1")).toHaveTextContent(long);
   });
 });
