@@ -32,6 +32,9 @@ reads each `src/apps/*/manifest.ts`, and swaps the placeholder for
 component or chunk of theirs is emitted. `node scripts/check-dist.mjs public`
 then searches `dist/` for each private app's id, folder path and name, and fails
 on any hit; CI and the Pages deploy run it. (`... private` checks the reverse.)
+The public build publishes no source maps: `build/sourcemaps.ts` moves them to
+`dist-maps/` (git-ignored), where the check still reads them, and the check fails
+on any `.map` file or `sourceMappingURL` in `dist/`. The private build keeps its maps.
 Tests always see every app, so every manifest is still validated.
 
 Commons is two repos, like the portfolio:

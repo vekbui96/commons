@@ -8,7 +8,15 @@ import commons from "./eslint/app-boundaries.js";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "node_modules", ".claude/worktrees", "innovation", "storybook-static"],
+    ignores: [
+      "dist",
+      "dist-maps",
+      "coverage",
+      "node_modules",
+      ".claude/worktrees",
+      "innovation",
+      "storybook-static",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

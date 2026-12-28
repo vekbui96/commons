@@ -1,4 +1,5 @@
 dist
+dist-maps
 coverage
 node_modules
 package-lock.json

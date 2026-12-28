@@ -3,7 +3,8 @@
  * Checks a built dist/ against its target (build/target.ts):
  *
  *   node scripts/check-dist.mjs public    no private app's id or name, and no private
- *                                         tab definition, anywhere in dist/
+ *                                         tab definition, anywhere in dist/; and no
+ *                                         source map (they stay in dist-maps/)
  *   node scripts/check-dist.mjs private   every private app and tab is in dist/ (the switch works)
  *
  * CI and the Pages deploy run the public check after `npm run build`;
@@ -18,6 +19,9 @@ import { privateAppFolders, privateTabIds, resolveBase, resolveTarget } from "..
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // COMMONS_DIST_DIR: another folder to check (tests use a temporary one).
 const DIST = process.env.COMMONS_DIST_DIR || join(ROOT, "dist");
+// The public build's source maps, kept out of dist/ (build/sourcemaps.ts) but still
+// searched here: their file lists are the surest sign of a private module.
+const MAPS = process.env.COMMONS_DIST_DIR ? process.env.COMMONS_MAPS_DIR : join(ROOT, "dist-maps");
 const APPS = join(ROOT, "src", "apps");
 const TAB_DEFS = join(ROOT, "src", "tabs", "defs");
 const target = resolveTarget(process.argv[2]);
@@ -31,7 +35,12 @@ function files(dir) {
 }
 
 const distFiles = files(DIST).filter((f) => /\.(html|js|css|map|json|txt|svg)$/.test(f));
-const contents = distFiles.map((f) => ({ file: relative(ROOT, f), text: readFileSync(f, "utf8") }));
+const mapFiles =
+  target === "public" && MAPS && existsSync(MAPS) ? files(MAPS).filter((f) => f.endsWith(".map")) : [];
+const contents = [...distFiles, ...mapFiles].map((f) => ({
+  file: relative(ROOT, f),
+  text: readFileSync(f, "utf8"),
+}));
 
 const privateApps = privateAppFolders(APPS).map((folder) => {
   const source = readFileSync(join(APPS, folder, "manifest.ts"), "utf8");
@@ -191,6 +200,24 @@ for (const item of items) {
   }
 }
 
+// Source maps (public): the maps and any comment pointing at one publish the whole
+// source, comments included. Any file type, so nothing slips past the list above.
+if (target === "public") {
+  const published = files(DIST).filter((f) => {
+    if (f.endsWith(".map")) return true;
+    return /\.(html|js|mjs|css)$/.test(f) && /[#@]\s*sourceMappingURL\s*=/.test(readFileSync(f, "utf8"));
+  });
+  if (published.length > 0)
+    problems.push(
+      `source maps in the public build (a .map file or a sourceMappingURL):\n  ${published.map((f) => relative(DIST, f)).join("\n  ")}`,
+    );
+  // Without the maps the module checks above would pass on anything minified.
+  if (MAPS && mapFiles.length === 0)
+    problems.push(
+      `no source maps in ${MAPS}: build with "npm run build" first (the private-app checks read them)`,
+    );
+}
+
 // Public NFC tags: the runner route exists in the public build only when it was
 // built with VITE_NFC_GATEWAY (read here from the same env). That gateway's exact
 // origin is the ONE tailnet-named host allowed in the public bundle; no wildcard.
@@ -300,6 +327,6 @@ if (problems.length > 0) {
 const names = items.map((i) => i.what).join(", ");
 console.log(
   target === "public"
-    ? `check-dist (public): ${distFiles.length} files, no trace of private ${names}.`
+    ? `check-dist (public): ${distFiles.length} files (and ${mapFiles.length} unpublished source maps), no trace of private ${names}.`
     : `check-dist (private): present: ${names}.`,
 );

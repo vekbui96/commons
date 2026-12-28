@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { excludePrivateApps, excludePrivateTabs, resolveBase, resolveTarget } from "./build/target";
+import { keepMapsOutOfDist, MAPS_DIR } from "./build/sourcemaps";
 
 // The Commons API (vekbui96/commons-api, default port 8790). Dev convenience
 // only: production calls go through src/api/client.ts with VITE_COMMONS_API.
@@ -18,6 +19,7 @@ const OPS_API_TARGET = process.env.COMMONS_OPS_API_TARGET;
 const TARGET = resolveTarget(process.env.COMMONS_TARGET);
 const APPS_DIR = fileURLToPath(new URL("./src/apps", import.meta.url));
 const TAB_DEFS_DIR = fileURLToPath(new URL("./src/tabs/defs", import.meta.url));
+const MAPS = fileURLToPath(new URL(`./${MAPS_DIR}`, import.meta.url));
 
 export default defineConfig(({ command, isPreview }) => ({
   // Public builds default to https://vekbui96.github.io/commons/ (the live site,
@@ -49,6 +51,7 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(process.env.VITEST
       ? []
       : [excludePrivateApps(TARGET, APPS_DIR), excludePrivateTabs(TARGET, TAB_DEFS_DIR)]),
+    ...(TARGET === "public" ? [keepMapsOutOfDist(MAPS)] : []),
   ],
   resolve: {
     alias: {
@@ -77,7 +80,8 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   build: {
     target: "es2022",
-    sourcemap: true,
+    // Public: made for check-dist only, never published (build/sourcemaps.ts).
+    sourcemap: TARGET === "public" ? "hidden" : true,
   },
   test: {
     globals: true,
